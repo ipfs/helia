@@ -69,8 +69,13 @@ const fs = unixfs(helia)
 
 const cid = await fs.addBytes(Uint8Array.from([0, 1, 2, 3]))
 
-// make the CID discoverable by other peers
+// announce the CID to the network so other peers can find this node as a
+// provider, it will be re-provided periodically while the node is running
 await helia.routing.provide(cid)
+
+// stop re-providing the CID, existing provider records will expire from
+// the network over time
+await helia.routing.cancelReprovide(cid)
 ```
 
 Other peers also need to be able to dial this node to fetch the blocks,
