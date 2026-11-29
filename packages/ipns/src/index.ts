@@ -140,10 +140,11 @@
  *
  * It is sometimes useful to be able to republish an existing IPNS record
  * without needing the private key. This allows you to extend the availability
- * of a record that was created elsewhere.
+ * of a record that was created elsewhere: use `import` to store the record
+ * locally, then `republish` to broadcast it until it expires.
  *
- * There should be only one republisher per IPNS key. Multiple machines
- * republishing the same key flood the routers with redundant writes.
+ * > **There should be only one republisher per IPNS key.** Multiple machines
+ * > republishing the same key flood the routers with redundant writes.
  *
  * ```TypeScript
  * import { createHelia } from 'helia'
@@ -164,13 +165,12 @@
  * })
  * const record = await delegatedClient.getIPNS(parsedCid)
  *
- * // import the record into the local store (validates and stores it locally,
- * // but does not publish it to the routers)
+ * // bring the record fetched from elsewhere into the local store
  * await name.import(parsedCid, record)
  *
- * // start republishing it; throws RecordObsoleteError if the routers
- * // already have a newer record for this key
- * const { record: latestRecord } = await name.republish(parsedCid)
+ * // republish the imported record until it expires. Throws
+ * // RecordObsoleteError if the routing already has a newer record
+ * await name.republish(parsedCid)
  *
  * // stop republishing a key
  * await name.unpublish(parsedCid)
