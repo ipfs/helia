@@ -170,7 +170,7 @@ for await (const result of name.resolve(publicKey)) {
 It is sometimes useful to be able to republish an existing IPNS record
 without needing the private key. This allows you to extend the availability
 of a record that was created elsewhere: use `import` to store the record
-locally, then `republish` to broadcast it and keep it alive.
+locally, then `republish` to broadcast it until it expires.
 
 > **There should be only one republisher per IPNS key.** Multiple machines
 > republishing the same key flood the routers with redundant writes.
@@ -197,7 +197,7 @@ const record = await delegatedClient.getIPNS(parsedCid)
 // bring the record fetched from elsewhere into the local store
 await name.import(parsedCid, record)
 
-// republish the imported record and keep it alive. Throws
+// republish the imported record until it expires. Throws
 // RecordObsoleteError if the routing already has a newer record
 await name.republish(parsedCid)
 
