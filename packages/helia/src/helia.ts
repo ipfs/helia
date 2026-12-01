@@ -49,12 +49,23 @@ export interface HeliaInit {
   keychain?: KeychainInit
 
   /**
-   * The blockstore is where blocks are stored
+   * The blockstore is where blocks are stored.
+   *
+   * Defaults to an in-memory store. Persistent store implementations are
+   * available in https://github.com/ipfs/js-stores. Blocks persist with a
+   * persistent blockstore, but pins live in the datastore, so use a persistent
+   * datastore as well to keep them across restarts.
    */
   blockstore?: Blockstore
 
   /**
-   * The datastore is where data is stored
+   * The datastore is where everything that is not a block is stored - pins,
+   * keys, IPNS records, peer and provider records, etc.
+   *
+   * Defaults to an in-memory store. Persistent store implementations are
+   * available in https://github.com/ipfs/js-stores. Pins live here but the
+   * blocks they reference live in the blockstore, so use a persistent
+   * blockstore as well to keep pinned content across restarts.
    */
   datastore?: Datastore
 

@@ -21,6 +21,36 @@
  * const fs = unixfs(helia)
  * fs.cat(CID.parse('bafyFoo'))
  * ```
+ *
+ * @example Providing content
+ *
+ * Adding blocks to a Helia node does not announce them to the network. To let
+ * other peers discover that this node can supply a CID, provide it explicitly.
+ *
+ * Provided CIDs are re-announced periodically for as long as the node is
+ * running, until `helia.routing.cancelReprovide(cid)` is called or the block is
+ * deleted from the blockstore.
+ *
+ * ```typescript
+ * import { createHelia } from 'helia'
+ * import { unixfs } from '@helia/unixfs'
+ *
+ * const helia = await createHelia().start()
+ * const fs = unixfs(helia)
+ *
+ * const cid = await fs.addBytes(Uint8Array.from([0, 1, 2, 3]))
+ *
+ * // announce the CID to the network so other peers can find this node as a
+ * // provider, it will be re-provided periodically while the node is running
+ * await helia.routing.provide(cid)
+ *
+ * // stop re-providing the CID, existing provider records will expire from
+ * // the network over time
+ * await helia.routing.cancelReprovide(cid)
+ * ```
+ *
+ * Other peers also need to be able to dial this node to fetch the blocks,
+ * which is not always possible for nodes running in web browsers.
  */
 
 import { withBitswap } from '@helia/bitswap'
