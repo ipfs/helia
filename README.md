@@ -240,7 +240,7 @@ Helia v1 shipped in 202303 (see [releases](https://github.com/ipfs/helia/release
 
 ## Release Process
 
-For information about our release process, please see our [release process wiki](https://github.com/ipfs/helia/wiki/Development-and-Release-Process#how-helia-is-released).
+For information about our release process, please see [RELEASE_PROCESS.md](./RELEASE_PROCESS.md).
 
 # 🛣️ Roadmap
 
@@ -257,7 +257,7 @@ Please find and comment on [the Roadmap here](https://github.com/ipfs/helia/issu
 
 Contributions welcome! Please check out [the issues](https://github.com/ipfs/helia/issues).
 
-Also see our [contributing document](https://github.com/ipfs/community/blob/master/CONTRIBUTING_JS.md) for more information on how we work, and about contributing in general.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to set up the repository, run the checks and open a pull request, and the general [contributing document](https://github.com/ipfs/community/blob/master/CONTRIBUTING_JS.md) for how IPFS JavaScript projects work.
 
 Please be aware that all interactions related to this repo are subject to the IPFS [Code of Conduct](https://github.com/ipfs/community/blob/master/code-of-conduct.md).
 
