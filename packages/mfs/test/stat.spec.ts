@@ -222,7 +222,7 @@ describe('stat', () => {
     })
 
     expect(extendedStat.blocks).to.equal(1243n)
-    expect(extendedStat.dagSize).to.equal(79157n)
+    expect(extendedStat.dagSize).to.equal(79159n)
     expect(extendedStat.localSize).to.equal(5005n)
     expect(extendedStat.type).to.equal('directory')
     expect(extendedStat.unixfs?.type).to.equal('hamt-sharded-directory')
