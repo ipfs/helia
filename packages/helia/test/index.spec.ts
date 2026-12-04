@@ -4,14 +4,14 @@ import toBuffer from 'it-to-buffer'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { stubInterface } from 'sinon-ts'
-import { createHeliaLight } from '../src/index.ts'
+import { createHelia } from '../src/index.ts'
 import type { Helia } from '@helia/interface'
 
 describe('helia', () => {
   let helia: Helia
 
   beforeEach(async () => {
-    helia = await createHeliaLight().start()
+    helia = await createHelia().start()
   })
 
   afterEach(async () => {
