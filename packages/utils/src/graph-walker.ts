@@ -60,12 +60,13 @@ abstract class AbstractGraphWalker {
     const gen = filter(queue.toGenerator(options), (node) => node != null) as AsyncGenerator<GraphNode<T>>
     const maxDepth = options?.depth ?? Infinity
 
-    // Aborted when the walk ends for any reason. `queue.toGenerator` clears the
-    // queue when it exits without aborting the job that is running, so every
-    // job listens to this signal instead: aborting it aborts the signal passed
-    // to `blockstore.get` and makes `queue.add` reject any child that a job
-    // still running tries to queue. The caller's `options.signal` is honored
-    // by `queue.toGenerator(options)`.
+    // Aborted when the walk's generator finishes, throws or is returned. When
+    // the consumer stops early, `queue.toGenerator` clears the queue without
+    // aborting the job that is running, so every job joins the queue with
+    // this signal: aborting it aborts each job, and so the signal the job
+    // passes to `blockstore.get`, and makes `queue.add` reject any child that
+    // a job still running tries to queue. The caller's `options.signal` is
+    // honored by `queue.toGenerator(options)`.
     const walkController = new AbortController()
     setMaxListeners(Infinity, walkController.signal)
 
@@ -73,7 +74,7 @@ abstract class AbstractGraphWalker {
     // generator with the failed job's error and aborts the remaining jobs, so
     // that is how the error reaches the consumer. The promise returned by
     // `queue.add` rejects with the same error, or with an `AbortError` once the
-    // walk has ended, so it is only caught to stop it being reported as an
+    // walk is stopping, so it is only caught to stop it being reported as an
     // unhandled rejection. This relies on the queue having no `maxSize`:
     // `queue.add` rejects with a `QueueFullError` without a `failure` event,
     // and that error would be lost here.
@@ -87,6 +88,13 @@ abstract class AbstractGraphWalker {
         bytes,
         codec: await this.components.getCodec(cid.code)
       })
+
+      // When a job fails or the caller aborts, `queue.toGenerator` aborts the
+      // running job straight away, but the walk signal is only aborted once
+      // the consumer pulls again. A blockstore or codec loader that ignores the
+      // abort signal can still return, so do not queue the children of a job
+      // that has been aborted.
+      opts.signal?.throwIfAborted()
 
       if (opts.depth < maxDepth) {
         for (const [, linkedCid] of block.links()) {

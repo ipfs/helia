@@ -48,6 +48,15 @@ class SlowBlockstore extends BaseBlockstore {
   }
 }
 
+/**
+ * Returns the children of `parents` that appear in `fetched`
+ */
+function fetchedChildren (fetched: CID[], ...parents: Child[]): CID[] {
+  const children = parents.flatMap(parent => parent.obj.children as CID[])
+
+  return fetched.filter(cid => children.some(child => child.equals(cid)))
+}
+
 async function createNode (obj: any, blockstore: Blockstore, store = true): Promise<Child> {
   const buf = dagCbor.encode(obj)
   const hash = await sha256.digest(buf)
@@ -516,12 +525,15 @@ describe('graph-walker', () => {
       unhandled = trackUnhandledRejections()
     })
 
-    afterEach(async () => {
-      await waitForUnhandledRejections()
+    afterEach(() => {
       unhandled.stop()
+    })
+
+    async function expectNoUnhandledRejections (): Promise<void> {
+      await waitForUnhandledRejections()
 
       expect(unhandled.reasons.map(String)).to.deep.equal([], 'walking the graph caused unhandled promise rejections')
-    })
+    }
 
     Object.entries(walkers).forEach(([name, createWalker]) => {
       describe(name, () => {
@@ -546,6 +558,7 @@ describe('graph-walker', () => {
           // the fetch in progress when the consumer stopped was counted when it
           // started, no new fetches should start
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
+          await expectNoUnhandledRejections()
         })
 
         it('should not fetch blocks when the signal is already aborted', async () => {
@@ -562,9 +575,10 @@ describe('graph-walker', () => {
           await delay(100)
 
           expect(slowBlockstore.fetched).to.be.empty()
+          await expectNoUnhandledRejections()
         })
 
-        it('should stop fetching blocks when the caller aborts the walk', async () => {
+        it('should stop fetching blocks when the caller aborts the walk while the consumer is busy', async () => {
           const walker = createWalker()({
             blockstore: slowBlockstore,
             getCodec
@@ -579,19 +593,19 @@ describe('graph-walker', () => {
 
           controller.abort()
 
-          await expect(walk.next()).to.eventually.be.rejected
-            .with.property('name', 'AbortError')
-
           const fetchedWhenAborted = slowBlockstore.fetched.length
 
-          // long enough to walk the rest of the graph
+          // the consumer does not pull again for long enough to walk the rest
+          // of the graph
           await delay(500)
 
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenAborted)
+
+          await expect(walk.next()).to.eventually.be.rejected
+            .with.property('name', 'AbortError')
+          await expectNoUnhandledRejections()
         })
 
-        // `queue.toGenerator` already aborts the remaining jobs when one fails,
-        // this guards that behavior
         it('should stop fetching blocks when the walk fails', async () => {
           const missing = await createNode({ name: 'missing' }, blockstore, false)
           const root = await createNode({
@@ -618,6 +632,41 @@ describe('graph-walker', () => {
           await delay(500)
 
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenFailed)
+          await expectNoUnhandledRejections()
+        })
+
+        it('should stop fetching blocks when the walk fails while the consumer is busy', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              missing.cid,
+              nodes.a.cid,
+              nodes.b.cid,
+              nodes.c.cid
+            ]
+          }, blockstore)
+
+          const walker = createWalker()({
+            blockstore: slowBlockstore,
+            getCodec
+          })
+
+          const walk = walker.walk(root.cid)
+          const first = await walk.next()
+          expect(first.value?.block.cid).to.deep.equal(root.cid)
+
+          // the consumer does not pull again for long enough to walk the rest
+          // of the graph, the missing child fails meanwhile
+          await delay(500)
+
+          // a sibling of the missing block can start before the walk fails,
+          // none of the blocks below them should be fetched
+          expect(fetchedChildren(slowBlockstore.fetched, nodes.a, nodes.b, nodes.c)).to.be.empty()
+
+          await expect(walk.next()).to.eventually.be.rejected
+            .with.property('name', 'NotFoundError')
+          await expectNoUnhandledRejections()
         })
       })
     })
