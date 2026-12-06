@@ -1,12 +1,15 @@
 import * as dagCbor from '@ipld/dag-cbor'
 import { expect } from 'aegir/chai'
 import { MemoryBlockstore } from 'blockstore-core'
+import delay from 'delay'
 import all from 'it-all'
 import map from 'it-map'
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import { breadthFirstWalker, depthFirstWalker, naturalOrderWalker } from '../src/graph-walker.ts'
-import type { CodecLoader } from '@helia/interface'
+import { trackUnhandledRejections, waitForUnhandledRejections } from './fixtures/unhandled-rejections.ts'
+import type { UnhandledRejections } from './fixtures/unhandled-rejections.ts'
+import type { CodecLoader, GraphWalker, GraphWalkerComponents } from '@helia/interface'
 import type { Blockstore } from 'interface-blockstore'
 
 interface Node {
@@ -20,12 +23,14 @@ interface Child {
   obj: any
 }
 
-async function createNode (obj: any, blockstore: Blockstore): Promise<Child> {
+async function createNode (obj: any, blockstore: Blockstore, store = true): Promise<Child> {
   const buf = dagCbor.encode(obj)
   const hash = await sha256.digest(buf)
   const cid = CID.createV1(dagCbor.code, hash)
 
-  await blockstore.put(cid, buf)
+  if (store) {
+    await blockstore.put(cid, buf)
+  }
 
   return {
     cid,
@@ -328,6 +333,146 @@ describe('graph-walker', () => {
       }))
 
       expect(result).to.deep.equal(['root'])
+    })
+  })
+
+  describe('missing blocks', () => {
+    const walkers: Record<string, () => (components: GraphWalkerComponents) => GraphWalker> = {
+      'depth-first': depthFirstWalker,
+      'breadth-first': breadthFirstWalker,
+      'natural-order': naturalOrderWalker
+    }
+
+    let unhandled: UnhandledRejections
+
+    beforeEach(() => {
+      unhandled = trackUnhandledRejections()
+    })
+
+    afterEach(() => {
+      unhandled.stop()
+    })
+
+    /**
+     * Walks the graph from `root` and asserts that the consumer receives a
+     * NotFoundError and that nothing else surfaces as an unhandled rejection.
+     *
+     * A slow consumer is suspended between pulls while the walker runs ahead,
+     * which is how a CAR export consumes the walk
+     */
+    async function expectWalkToFail (createWalker: () => (components: GraphWalkerComponents) => GraphWalker, root: CID, options: { slowConsumer?: boolean } = {}): Promise<void> {
+      const walker = createWalker()({
+        blockstore,
+        getCodec
+      })
+
+      let err: unknown
+
+      try {
+        await all(map(walker.walk(root), async (node) => {
+          if (options.slowConsumer === true) {
+            await delay(10)
+          }
+
+          return node
+        }))
+      } catch (e) {
+        err = e
+      }
+
+      await waitForUnhandledRejections()
+
+      expect(err, 'walk completed without an error').to.have.property('name', 'NotFoundError')
+      expect(unhandled.reasons.map(String)).to.deep.equal([], 'walking the graph caused unhandled promise rejections')
+    }
+
+    Object.entries(walkers).forEach(([name, createWalker]) => {
+      describe(name, () => {
+        it('should reject without an unhandled rejection when the root block is missing', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+
+          await expectWalkToFail(createWalker, missing.cid)
+        })
+
+        it('should reject without an unhandled rejection when a child block is missing', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              missing.cid
+            ]
+          }, blockstore)
+
+          await expectWalkToFail(createWalker, root.cid)
+        })
+
+        it('should reject without an unhandled rejection when a block deeper than depth 1 is missing', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+          const parent = await createNode({
+            name: 'parent',
+            children: [
+              nodes.d.cid,
+              missing.cid,
+              nodes.e.cid
+            ]
+          }, blockstore)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              nodes.a.cid,
+              parent.cid,
+              nodes.b.cid
+            ]
+          }, blockstore)
+
+          await expectWalkToFail(createWalker, root.cid)
+        })
+
+        it('should reject without an unhandled rejection when several sibling blocks are missing', async () => {
+          const missing = [
+            (await createNode({ name: 'm1' }, blockstore, false)).cid,
+            (await createNode({ name: 'm2' }, blockstore, false)).cid,
+            (await createNode({ name: 'm3' }, blockstore, false)).cid
+          ]
+          const parent = await createNode({
+            name: 'parent',
+            children: missing
+          }, blockstore)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              ...missing,
+              parent.cid
+            ]
+          }, blockstore)
+
+          await expectWalkToFail(createWalker, root.cid)
+        })
+
+        it('should reject without an unhandled rejection when a block is missing and the consumer is slow', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+          const parent = await createNode({
+            name: 'parent',
+            children: [
+              nodes.d.cid,
+              missing.cid,
+              nodes.e.cid
+            ]
+          }, blockstore)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              nodes.a.cid,
+              parent.cid,
+              nodes.b.cid
+            ]
+          }, blockstore)
+
+          await expectWalkToFail(createWalker, root.cid, {
+            slowConsumer: true
+          })
+        })
+      })
     })
   })
 })
