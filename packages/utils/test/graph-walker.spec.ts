@@ -537,6 +537,22 @@ describe('graph-walker', () => {
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
         })
 
+        it('should not fetch blocks when the signal is already aborted', async () => {
+          const walker = createWalker()({
+            blockstore: slowBlockstore,
+            getCodec
+          })
+
+          await expect(all(walker.walk(nodes.root.cid, {
+            signal: AbortSignal.abort()
+          }))).to.eventually.be.rejected
+            .with.property('name', 'AbortError')
+
+          await delay(100)
+
+          expect(slowBlockstore.fetched).to.be.empty()
+        })
+
         it('should stop fetching blocks when the walk fails', async () => {
           const missing = await createNode({ name: 'missing' }, blockstore, false)
           const root = await createNode({

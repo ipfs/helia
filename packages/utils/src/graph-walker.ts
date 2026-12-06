@@ -52,19 +52,31 @@ abstract class AbstractGraphWalker {
   }
 
   async * walk <T = any> (cid: CID, options?: WalkOptions<T>): AsyncGenerator<GraphNode<T>> {
+    // the root job listens to the walk signal, not the caller's, so check the
+    // caller's signal before the root job starts fetching
+    options?.signal?.throwIfAborted()
+
     const queue = this.getQueue()
     const gen = filter(queue.toGenerator(options), (node) => node != null) as AsyncGenerator<GraphNode<T>>
     const maxDepth = options?.depth ?? Infinity
 
-    // aborted when the walk ends for any reason, this stops jobs that are
-    // still running and prevents them from queuing more jobs
+    // Aborted when the walk ends for any reason. `queue.toGenerator` clears the
+    // queue when it exits without aborting the job that is running, so every
+    // job listens to this signal instead: aborting it aborts the signal passed
+    // to `blockstore.get` and makes `queue.add` reject any child that a job
+    // still running tries to queue. The caller's `options.signal` is honoured
+    // by `queue.toGenerator(options)`.
     const walkController = new AbortController()
     setMaxListeners(Infinity, walkController.signal)
 
     // `queue.toGenerator` listens for the queue's `failure` event, ends the
-    // generator with the job's error and aborts the remaining jobs, so a failed
-    // job's error reaches the consumer that way. The promise returned by
-    // `queue.add` rejects with the same error so it only needs handling here.
+    // generator with the failed job's error and aborts the remaining jobs, so
+    // that is how the error reaches the consumer. The promise returned by
+    // `queue.add` rejects with the same error, or with an `AbortError` once the
+    // walk has ended, so it is only caught to stop it being reported as an
+    // unhandled rejection. This relies on the queue having no `maxSize`:
+    // `queue.add` rejects with a `QueueFullError` without a `failure` event,
+    // and that error would be lost here.
     const ignoreJobFailure = (): void => {}
 
     const job = async (opts: JobOptions): Promise<GraphNode<T> | undefined> => {
@@ -112,8 +124,9 @@ abstract class AbstractGraphWalker {
     try {
       yield * gen
     } finally {
-      // abort any in-progress operations
+      // stop jobs that are still running, see above
       walkController.abort()
+      // a backstop, `queue.toGenerator` has normally cleared the queue already
       queue.abort()
     }
   }
