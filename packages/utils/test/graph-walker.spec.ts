@@ -1,6 +1,6 @@
 import * as dagCbor from '@ipld/dag-cbor'
 import { expect } from 'aegir/chai'
-import { MemoryBlockstore } from 'blockstore-core'
+import { BaseBlockstore, MemoryBlockstore } from 'blockstore-core'
 import delay from 'delay'
 import all from 'it-all'
 import map from 'it-map'
@@ -10,6 +10,7 @@ import { breadthFirstWalker, depthFirstWalker, naturalOrderWalker } from '../src
 import { trackUnhandledRejections, waitForUnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { UnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { CodecLoader, GraphWalker, GraphWalkerComponents } from '@helia/interface'
+import type { AbortOptions } from '@libp2p/interface'
 import type { Blockstore } from 'interface-blockstore'
 
 interface Node {
@@ -21,6 +22,28 @@ interface Child {
   cid: CID,
   buf: Uint8Array
   obj: any
+}
+
+/**
+ * Takes a while to return each block and ignores abort signals, so a fetch that
+ * is in progress when a walk stops will still complete
+ */
+class SlowBlockstore extends BaseBlockstore {
+  public readonly fetched: CID[]
+  private readonly blockstore: Blockstore
+
+  constructor (blockstore: Blockstore) {
+    super()
+
+    this.fetched = []
+    this.blockstore = blockstore
+  }
+
+  async * get (cid: CID, options?: AbortOptions): AsyncGenerator<Uint8Array> {
+    this.fetched.push(cid)
+    await delay(10)
+    yield * this.blockstore.get(cid, options)
+  }
 }
 
 async function createNode (obj: any, blockstore: Blockstore, store = true): Promise<Child> {
@@ -471,6 +494,75 @@ describe('graph-walker', () => {
           await expectWalkToFail(createWalker, root.cid, {
             slowConsumer: true
           })
+        })
+      })
+    })
+  })
+
+  describe('stopping', () => {
+    const walkers: Record<string, () => (components: GraphWalkerComponents) => GraphWalker> = {
+      'depth-first': depthFirstWalker,
+      'breadth-first': breadthFirstWalker,
+      'natural-order': naturalOrderWalker
+    }
+
+    let slowBlockstore: SlowBlockstore
+
+    beforeEach(() => {
+      slowBlockstore = new SlowBlockstore(blockstore)
+    })
+
+    Object.entries(walkers).forEach(([name, createWalker]) => {
+      describe(name, () => {
+        it('should stop fetching blocks when the consumer stops early', async () => {
+          const walker = createWalker()({
+            blockstore: slowBlockstore,
+            getCodec
+          })
+
+          const walk = walker.walk(nodes.root.cid)
+          const first = await walk.next()
+          expect(first.value?.block.cid).to.deep.equal(nodes.root.cid)
+
+          // the consumer stops after the first node
+          await walk.return(undefined)
+
+          const fetchedWhenStopped = slowBlockstore.fetched.length
+
+          // long enough to walk the rest of the graph
+          await delay(500)
+
+          // the fetch in progress when the consumer stopped may complete but
+          // no new fetches should start
+          expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
+        })
+
+        it('should stop fetching blocks when the walk fails', async () => {
+          const missing = await createNode({ name: 'missing' }, blockstore, false)
+          const root = await createNode({
+            name: 'root',
+            children: [
+              nodes.a.cid,
+              missing.cid,
+              nodes.b.cid,
+              nodes.c.cid
+            ]
+          }, blockstore)
+
+          const walker = createWalker()({
+            blockstore: slowBlockstore,
+            getCodec
+          })
+
+          await expect(all(walker.walk(root.cid))).to.eventually.be.rejected
+            .with.property('name', 'NotFoundError')
+
+          const fetchedWhenFailed = slowBlockstore.fetched.length
+
+          // long enough to walk the rest of the graph
+          await delay(500)
+
+          expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenFailed)
         })
       })
     })

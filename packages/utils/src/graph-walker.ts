@@ -1,3 +1,4 @@
+import { setMaxListeners } from '@libp2p/interface'
 import { Queue } from '@libp2p/utils'
 import filter from 'it-filter'
 import toBuffer from 'it-to-buffer'
@@ -53,8 +54,18 @@ abstract class AbstractGraphWalker {
   async * walk <T = any> (cid: CID, options?: WalkOptions<T>): AsyncGenerator<GraphNode<T>> {
     const queue = this.getQueue()
     const gen = filter(queue.toGenerator(options), (node) => node != null) as AsyncGenerator<GraphNode<T>>
-    let finished = false
     const maxDepth = options?.depth ?? Infinity
+
+    // aborted when the walk ends for any reason, this stops jobs that are
+    // still running and prevents them from queuing more jobs
+    const walkController = new AbortController()
+    setMaxListeners(Infinity, walkController.signal)
+
+    // `queue.toGenerator` listens for the queue's `failure` event, ends the
+    // generator with the job's error and aborts the remaining jobs, so a failed
+    // job's error reaches the consumer that way. The promise returned by
+    // `queue.add` rejects with the same error so it only needs handling here.
+    const ignoreJobFailure = (): void => {}
 
     const job = async (opts: JobOptions): Promise<GraphNode<T> | undefined> => {
       const cid = opts.cid
@@ -75,16 +86,10 @@ abstract class AbstractGraphWalker {
             ...opts,
             cid: linkedCid,
             depth: opts.depth + 1,
-            path: [...opts.path, linkedCid]
+            path: [...opts.path, linkedCid],
+            signal: walkController.signal
           })
-            // eslint-disable-next-line no-loop-func
-            .catch(err => {
-              // only throw if the generator is still yielding results, otherwise
-              // it can cause unhandled promise rejections
-              if (!finished) {
-                gen.throw(err)
-              }
-            })
+            .catch(ignoreJobFailure)
         }
       }
 
@@ -99,21 +104,16 @@ abstract class AbstractGraphWalker {
       ...options,
       cid,
       depth: 0,
-      path: [cid]
+      path: [cid],
+      signal: walkController.signal
     })
-      .catch(err => {
-        // only throw if the generator is still yielding results, otherwise it
-        // can cause unhandled promise rejections
-        if (!finished) {
-          gen.throw(err)
-        }
-      })
+      .catch(ignoreJobFailure)
 
     try {
       yield * gen
     } finally {
-      finished = true
       // abort any in-progress operations
+      walkController.abort()
       queue.abort()
     }
   }
