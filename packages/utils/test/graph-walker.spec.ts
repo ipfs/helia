@@ -10,7 +10,6 @@ import { breadthFirstWalker, depthFirstWalker, naturalOrderWalker } from '../src
 import { trackUnhandledRejections, waitForUnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { UnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { CodecLoader, GraphWalker, GraphWalkerComponents } from '@helia/interface'
-import type { AbortOptions } from '@libp2p/interface'
 import type { Blockstore } from 'interface-blockstore'
 
 interface Node {
@@ -26,7 +25,9 @@ interface Child {
 
 /**
  * Takes a while to return each block and ignores abort signals, so a fetch that
- * is in progress when a walk stops will still complete
+ * is in progress when a walk stops will still complete and the job will go on
+ * to try to queue the block's children. `fetched` records each CID when it is
+ * requested.
  */
 class SlowBlockstore extends BaseBlockstore {
   public readonly fetched: CID[]
@@ -39,10 +40,11 @@ class SlowBlockstore extends BaseBlockstore {
     this.blockstore = blockstore
   }
 
-  async * get (cid: CID, options?: AbortOptions): AsyncGenerator<Uint8Array> {
+  async * get (cid: CID): AsyncGenerator<Uint8Array> {
     this.fetched.push(cid)
     await delay(10)
-    yield * this.blockstore.get(cid, options)
+    // do not pass the abort signal on, the wrapped blockstore would check it
+    yield * this.blockstore.get(cid)
   }
 }
 
@@ -378,7 +380,7 @@ describe('graph-walker', () => {
 
     /**
      * Walks the graph from `root` and asserts that the consumer receives a
-     * NotFoundError and that nothing else surfaces as an unhandled rejection.
+     * NotFoundError and that no unhandled rejection is reported.
      *
      * A slow consumer is suspended between pulls while the walker runs ahead,
      * which is how a CAR export consumes the walk
@@ -507,9 +509,18 @@ describe('graph-walker', () => {
     }
 
     let slowBlockstore: SlowBlockstore
+    let unhandled: UnhandledRejections
 
     beforeEach(() => {
       slowBlockstore = new SlowBlockstore(blockstore)
+      unhandled = trackUnhandledRejections()
+    })
+
+    afterEach(async () => {
+      await waitForUnhandledRejections()
+      unhandled.stop()
+
+      expect(unhandled.reasons.map(String)).to.deep.equal([], 'walking the graph caused unhandled promise rejections')
     })
 
     Object.entries(walkers).forEach(([name, createWalker]) => {
@@ -532,8 +543,8 @@ describe('graph-walker', () => {
           // long enough to walk the rest of the graph
           await delay(500)
 
-          // the fetch in progress when the consumer stopped may complete but
-          // no new fetches should start
+          // the fetch in progress when the consumer stopped was counted when it
+          // started, no new fetches should start
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
         })
 
@@ -553,6 +564,34 @@ describe('graph-walker', () => {
           expect(slowBlockstore.fetched).to.be.empty()
         })
 
+        it('should stop fetching blocks when the caller aborts the walk', async () => {
+          const walker = createWalker()({
+            blockstore: slowBlockstore,
+            getCodec
+          })
+          const controller = new AbortController()
+
+          const walk = walker.walk(nodes.root.cid, {
+            signal: controller.signal
+          })
+          const first = await walk.next()
+          expect(first.value?.block.cid).to.deep.equal(nodes.root.cid)
+
+          controller.abort()
+
+          await expect(walk.next()).to.eventually.be.rejected
+            .with.property('name', 'AbortError')
+
+          const fetchedWhenAborted = slowBlockstore.fetched.length
+
+          // long enough to walk the rest of the graph
+          await delay(500)
+
+          expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenAborted)
+        })
+
+        // `queue.toGenerator` already aborts the remaining jobs when one fails,
+        // this guards that behaviour
         it('should stop fetching blocks when the walk fails', async () => {
           const missing = await createNode({ name: 'missing' }, blockstore, false)
           const root = await createNode({
