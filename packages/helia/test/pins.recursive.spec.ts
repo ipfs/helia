@@ -76,13 +76,15 @@ describe('pins (recursive)', () => {
 
     await helia.blockstore.delete(dag['level-0-1'].links[1])
 
-    // there are no block brokers so the missing block cannot be fetched. A
-    // slow consumer lets the DAG walk run ahead of the pinning
+    // there are no block brokers so fetching the missing block fails with an
+    // InvalidConfigurationError. A slow consumer lets the DAG walk run ahead of
+    // the pinning
     await expect(drain(map(helia.pins.add(root), async (cid) => {
       await delay(10)
 
       return cid
-    }))).to.eventually.be.rejected()
+    }))).to.eventually.be.rejected
+      .with.property('name', 'InvalidConfigurationError')
 
     await expect(helia.pins.get(root)).to.eventually.be.rejected
       .with.property('name', 'NotFoundError')
