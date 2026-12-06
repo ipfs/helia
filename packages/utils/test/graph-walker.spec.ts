@@ -591,7 +591,7 @@ describe('graph-walker', () => {
         })
 
         // `queue.toGenerator` already aborts the remaining jobs when one fails,
-        // this guards that behaviour
+        // this guards that behavior
         it('should stop fetching blocks when the walk fails', async () => {
           const missing = await createNode({ name: 'missing' }, blockstore, false)
           const root = await createNode({

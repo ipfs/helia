@@ -64,7 +64,7 @@ abstract class AbstractGraphWalker {
     // queue when it exits without aborting the job that is running, so every
     // job listens to this signal instead: aborting it aborts the signal passed
     // to `blockstore.get` and makes `queue.add` reject any child that a job
-    // still running tries to queue. The caller's `options.signal` is honoured
+    // still running tries to queue. The caller's `options.signal` is honored
     // by `queue.toGenerator(options)`.
     const walkController = new AbortController()
     setMaxListeners(Infinity, walkController.signal)
