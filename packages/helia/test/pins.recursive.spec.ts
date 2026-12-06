@@ -1,8 +1,10 @@
 import * as dagCbor from '@ipld/dag-cbor'
 import { expect } from 'aegir/chai'
 import { MemoryBlockstore } from 'blockstore-core'
+import delay from 'delay'
 import all from 'it-all'
 import drain from 'it-drain'
+import map from 'it-map'
 import { createDag } from './fixtures/create-dag.ts'
 import { createHelia } from './fixtures/create-helia.ts'
 import type { DAGNode } from './fixtures/create-dag.ts'
@@ -67,6 +69,23 @@ describe('pins (recursive)', () => {
           .with.property('name', 'BlockPinnedError', `allowed deleting pinned block ${name}`)
       }
     }
+  })
+
+  it('does not pin a DAG with a missing block', async () => {
+    const root = dag['level-0'].cid
+
+    await helia.blockstore.delete(dag['level-0-1'].links[1])
+
+    // there are no block brokers so the missing block cannot be fetched. A
+    // slow consumer lets the DAG walk run ahead of the pinning
+    await expect(drain(map(helia.pins.add(root), async (cid) => {
+      await delay(10)
+
+      return cid
+    }))).to.eventually.be.rejected()
+
+    await expect(helia.pins.get(root)).to.eventually.be.rejected
+      .with.property('name', 'NotFoundError')
   })
 
   it('should not re-pin blocks pinned during an interrupted pinning operation', async () => {
