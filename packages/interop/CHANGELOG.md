@@ -1,5 +1,16 @@
 # Changelog
 
+## [12.1.13](https://github.com/ipfs/helia/compare/interop-v12.1.12...interop-v12.1.13) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/bitswap bumped from ^4.0.21 to ^4.0.22
+    * @helia/car bumped from ^6.0.10 to ^6.0.11
+    * helia bumped from ^7.2.0 to ^7.2.1
+
 ## [12.1.12](https://github.com/ipfs/helia/compare/interop-v12.1.11...interop-v12.1.12) (2026-12-01)
 
 

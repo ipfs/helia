@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.0.22](https://github.com/ipfs/helia/compare/bitswap-v4.0.21...bitswap-v4.0.22) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/utils bumped from ^3.0.7 to ^3.0.8
+
 ## [4.0.21](https://github.com/ipfs/helia/compare/bitswap-v4.0.20...bitswap-v4.0.21) (2026-12-01)
 
 
