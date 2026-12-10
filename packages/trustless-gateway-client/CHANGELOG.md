@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.9](https://github.com/ipfs/helia/compare/trustless-gateway-client-v1.0.8...trustless-gateway-client-v1.0.9) (2026-12-10)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/utils bumped from ^3.0.7 to ^3.0.8
+
 ## [1.0.8](https://github.com/ipfs/helia/compare/trustless-gateway-client-v1.0.7...trustless-gateway-client-v1.0.8) (2026-12-01)
 
 

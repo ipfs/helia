@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.8](https://github.com/ipfs/helia/compare/utils-v3.0.7...utils-v3.0.8) (2026-12-10)
+
+
+### Bug Fixes
+
+* graph walkers leak unhandled rejections on missing blocks ([#1183](https://github.com/ipfs/helia/issues/1183)) ([a9b883c](https://github.com/ipfs/helia/commit/a9b883c177280b9c18ed4c1bec93b4751980431a))
+
 ## [3.0.7](https://github.com/ipfs/helia/compare/utils-v3.0.6...utils-v3.0.7) (2026-12-01)
 
 
