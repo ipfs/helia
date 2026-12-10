@@ -10,6 +10,7 @@ import { breadthFirstWalker, depthFirstWalker, naturalOrderWalker } from '../src
 import { trackUnhandledRejections, waitForUnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { UnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { CodecLoader, GraphWalker, GraphWalkerComponents } from '@helia/interface'
+import type { AbortOptions } from '@libp2p/interface'
 import type { Blockstore } from 'interface-blockstore'
 
 interface Node {
@@ -42,6 +43,55 @@ class SlowBlockstore extends BaseBlockstore {
     await delay(10)
     // do not pass the abort signal on, the wrapped blockstore would check it
     yield * this.blockstore.get(cid)
+  }
+}
+
+/**
+ * Returns the root block, and holds every other read open until it is aborted
+ */
+class HangingBlockstore extends BaseBlockstore {
+  public readonly signals: AbortSignal[]
+  public readonly started: Promise<void>
+  private readonly blockstore: Blockstore
+  private readonly root: CID
+  private onStart: () => void = () => {}
+
+  constructor (blockstore: Blockstore, root: CID) {
+    super()
+
+    this.signals = []
+    this.blockstore = blockstore
+    this.root = root
+    this.started = new Promise(resolve => { this.onStart = resolve })
+  }
+
+  /**
+   * The number of reads that have not been aborted
+   */
+  running (): number {
+    return this.signals.filter(signal => !signal.aborted).length
+  }
+
+  async * get (cid: CID, options: AbortOptions = {}): AsyncGenerator<Uint8Array> {
+    if (cid.equals(this.root)) {
+      yield * this.blockstore.get(cid)
+      return
+    }
+
+    const signal = options.signal
+
+    if (signal == null) {
+      throw new Error('no signal passed to blockstore.get')
+    }
+
+    this.signals.push(signal)
+    this.onStart()
+
+    await new Promise<void>(resolve => {
+      signal.addEventListener('abort', () => { resolve() }, { once: true })
+    })
+
+    throw signal.reason
   }
 }
 
@@ -541,7 +591,6 @@ describe('graph-walker', () => {
           const first = await walk.next()
           expect(first.value?.block.cid).to.deep.equal(nodes.root.cid)
 
-          // the consumer stops after the first node
           await walk.return(undefined)
 
           const fetchedWhenStopped = slowBlockstore.fetched.length
@@ -551,6 +600,23 @@ describe('graph-walker', () => {
 
           // no new fetches after the consumer stopped
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
+          await expectNoUnhandledRejections()
+        })
+
+        it('should abort the fetch in progress when the consumer stops early', async () => {
+          const hangingBlockstore = new HangingBlockstore(blockstore, nodes.root.cid)
+          const walker = createWalker()({
+            blockstore: hangingBlockstore,
+            getCodec
+          })
+
+          const walk = walker.walk(nodes.root.cid)
+          await walk.next()
+          await hangingBlockstore.started
+
+          await walk.return(undefined)
+
+          expect(hangingBlockstore.running()).to.equal(0)
           await expectNoUnhandledRejections()
         })
 
@@ -587,6 +653,8 @@ describe('graph-walker', () => {
           controller.abort()
 
           const fetchedWhenAborted = slowBlockstore.fetched.length
+          // a sibling must be fetching for the abort to be tested
+          expect(fetchedWhenAborted).to.be.greaterThan(1)
 
           // the consumer does not pull again for long enough to walk the rest
           // of the graph
@@ -653,8 +721,9 @@ describe('graph-walker', () => {
           // of the graph, the missing child fails meanwhile
           await delay(500)
 
-          // a sibling of the missing block can start before the walk fails,
-          // none of the blocks below them should be fetched
+          // a sibling of the missing block starts before the walk fails, none of
+          // the blocks below it should be fetched
+          expect(fetchedChildren(slowBlockstore.fetched, root)).to.have.lengthOf.greaterThan(1)
           expect(fetchedChildren(slowBlockstore.fetched, nodes.a, nodes.b, nodes.c)).to.be.empty()
 
           await expect(walk.next()).to.eventually.be.rejected
