@@ -12,7 +12,8 @@ export interface UnhandledRejections {
 
 /**
  * Records unhandled promise rejections until `stop` is called. Listens on both
- * `process` and `globalThis`, since browser bundles can shim `process`.
+ * `process` and `globalThis`, since a browser bundle's `process` shim can accept
+ * listeners without ever calling them.
  *
  * Keep in sync with `packages/utils/test/fixtures/unhandled-rejections.ts`.
  */
@@ -60,7 +61,8 @@ export function trackUnhandledRejections (): UnhandledRejections {
 }
 
 /**
- * Gives the runtime time to report unhandled rejections
+ * Waits for the runtime to report unhandled rejections, which happens after the
+ * microtask queue drains, and for work left running by a walk to settle
  */
 export async function waitForUnhandledRejections (ms = 100): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, ms))

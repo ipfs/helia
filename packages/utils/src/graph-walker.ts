@@ -79,8 +79,9 @@ abstract class AbstractGraphWalker {
         codec: await this.components.getCodec(cid.code)
       })
 
-      // the walk signal is only aborted once the consumer pulls again, so do
-      // not queue children if this job was aborted while it was fetching
+      // `queue.toGenerator` aborts this job's own signal on a failure or caller
+      // abort, but the walk signal only once the consumer pulls again, so check
+      // it in case the fetch ignored the abort
       opts.signal?.throwIfAborted()
 
       if (opts.depth < maxDepth) {
