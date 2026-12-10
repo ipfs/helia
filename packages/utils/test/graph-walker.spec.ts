@@ -24,10 +24,7 @@ interface Child {
 }
 
 /**
- * Takes a while to return each block and ignores abort signals, so a fetch that
- * is in progress when a walk stops will still complete and the job will go on
- * to try to queue the block's children. `fetched` records each CID when it is
- * requested.
+ * A slow blockstore that ignores abort signals and records each CID requested
  */
 class SlowBlockstore extends BaseBlockstore {
   public readonly fetched: CID[]
@@ -388,11 +385,8 @@ describe('graph-walker', () => {
     })
 
     /**
-     * Walks the graph from `root` and asserts that the consumer receives a
-     * NotFoundError and that no unhandled rejection is reported.
-     *
-     * A slow consumer is suspended between pulls while the walker runs ahead,
-     * which is how a CAR export consumes the walk
+     * Asserts the walk rejects with a NotFoundError and nothing is unhandled. A
+     * slow consumer lets the walker run ahead, as a CAR export does
      */
     async function expectWalkToFail (createWalker: () => (components: GraphWalkerComponents) => GraphWalker, root: CID, options: { slowConsumer?: boolean } = {}): Promise<void> {
       const walker = createWalker()({
@@ -555,8 +549,7 @@ describe('graph-walker', () => {
           // long enough to walk the rest of the graph
           await delay(500)
 
-          // the fetch in progress when the consumer stopped was counted when it
-          // started, no new fetches should start
+          // no new fetches after the consumer stopped
           expect(slowBlockstore.fetched).to.have.lengthOf(fetchedWhenStopped)
           await expectNoUnhandledRejections()
         })

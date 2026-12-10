@@ -52,32 +52,22 @@ abstract class AbstractGraphWalker {
   }
 
   async * walk <T = any> (cid: CID, options?: WalkOptions<T>): AsyncGenerator<GraphNode<T>> {
-    // the root job listens to the walk signal, not the caller's, so check the
-    // caller's signal before the root job starts fetching
+    // jobs use the walk signal, so check the caller's before queuing the root
     options?.signal?.throwIfAborted()
 
     const queue = this.getQueue()
     const gen = filter(queue.toGenerator(options), (node) => node != null) as AsyncGenerator<GraphNode<T>>
     const maxDepth = options?.depth ?? Infinity
 
-    // Aborted when the walk's generator finishes, throws or is returned. When
-    // the consumer stops early, `queue.toGenerator` clears the queue without
-    // aborting the job that is running, so every job joins the queue with
-    // this signal: aborting it aborts each job, and so the signal the job
-    // passes to `blockstore.get`, and makes `queue.add` reject any child that
-    // a job still running tries to queue. The caller's `options.signal` is
-    // honored by `queue.toGenerator(options)`.
+    // aborted when the walk ends: `queue.toGenerator` does not abort the
+    // running job when the consumer stops early, so this stops it and makes
+    // `queue.add` refuse its children
     const walkController = new AbortController()
     setMaxListeners(Infinity, walkController.signal)
 
-    // `queue.toGenerator` listens for the queue's `failure` event, ends the
-    // generator with the failed job's error and aborts the remaining jobs, so
-    // that is how the error reaches the consumer. The promise returned by
-    // `queue.add` rejects with the same error, or with an `AbortError` once the
-    // walk is stopping, so it is only caught to stop it being reported as an
-    // unhandled rejection. This relies on the queue having no `maxSize`:
-    // `queue.add` rejects with a `QueueFullError` without a `failure` event,
-    // and that error would be lost here.
+    // job errors reach the consumer through `queue.toGenerator`, so the
+    // `queue.add` promise is only caught to avoid an unhandled rejection. This
+    // relies on the queue having no `maxSize`, a `QueueFullError` would be lost
     const ignoreJobFailure = (): void => {}
 
     const job = async (opts: JobOptions): Promise<GraphNode<T> | undefined> => {
@@ -89,11 +79,8 @@ abstract class AbstractGraphWalker {
         codec: await this.components.getCodec(cid.code)
       })
 
-      // When a job fails or the caller aborts, `queue.toGenerator` aborts the
-      // running job straight away, but the walk signal is only aborted once
-      // the consumer pulls again. A blockstore or codec loader that ignores the
-      // abort signal can still return, so do not queue the children of a job
-      // that has been aborted.
+      // the walk signal is only aborted once the consumer pulls again, so do
+      // not queue children if this job was aborted while it was fetching
       opts.signal?.throwIfAborted()
 
       if (opts.depth < maxDepth) {
@@ -132,9 +119,7 @@ abstract class AbstractGraphWalker {
     try {
       yield * gen
     } finally {
-      // stop jobs that are still running, see above
       walkController.abort()
-      // a backstop, `queue.toGenerator` has normally cleared the queue already
       queue.abort()
     }
   }
