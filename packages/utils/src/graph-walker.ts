@@ -1,3 +1,4 @@
+import { setMaxListeners } from '@libp2p/interface'
 import { Queue } from '@libp2p/utils'
 import filter from 'it-filter'
 import toBuffer from 'it-to-buffer'
@@ -51,10 +52,23 @@ abstract class AbstractGraphWalker {
   }
 
   async * walk <T = any> (cid: CID, options?: WalkOptions<T>): AsyncGenerator<GraphNode<T>> {
+    // jobs use the walk signal, so check the caller's before queuing the root
+    options?.signal?.throwIfAborted()
+
     const queue = this.getQueue()
     const gen = filter(queue.toGenerator(options), (node) => node != null) as AsyncGenerator<GraphNode<T>>
-    let finished = false
     const maxDepth = options?.depth ?? Infinity
+
+    // aborted when the walk ends: `queue.toGenerator` does not abort the
+    // running job when the consumer stops early, so this stops it and makes
+    // `queue.add` refuse its children
+    const walkController = new AbortController()
+    setMaxListeners(Infinity, walkController.signal)
+
+    // job errors reach the consumer through `queue.toGenerator`, so the
+    // `queue.add` promise is only caught to avoid an unhandled rejection. This
+    // relies on the queue having no `maxSize`, a `QueueFullError` would be lost
+    const ignoreJobFailure = (): void => {}
 
     const job = async (opts: JobOptions): Promise<GraphNode<T> | undefined> => {
       const cid = opts.cid
@@ -64,6 +78,11 @@ abstract class AbstractGraphWalker {
         bytes,
         codec: await this.components.getCodec(cid.code)
       })
+
+      // `queue.toGenerator` aborts this job's own signal on a failure or caller
+      // abort, but the walk signal only once the consumer pulls again, so check
+      // it in case the fetch ignored the abort
+      opts.signal?.throwIfAborted()
 
       if (opts.depth < maxDepth) {
         for (const [, linkedCid] of block.links()) {
@@ -75,16 +94,10 @@ abstract class AbstractGraphWalker {
             ...opts,
             cid: linkedCid,
             depth: opts.depth + 1,
-            path: [...opts.path, linkedCid]
+            path: [...opts.path, linkedCid],
+            signal: walkController.signal
           })
-            // eslint-disable-next-line no-loop-func
-            .catch(err => {
-              // only throw if the generator is still yielding results, otherwise
-              // it can cause unhandled promise rejections
-              if (!finished) {
-                gen.throw(err)
-              }
-            })
+            .catch(ignoreJobFailure)
         }
       }
 
@@ -99,21 +112,15 @@ abstract class AbstractGraphWalker {
       ...options,
       cid,
       depth: 0,
-      path: [cid]
+      path: [cid],
+      signal: walkController.signal
     })
-      .catch(err => {
-        // only throw if the generator is still yielding results, otherwise it
-        // can cause unhandled promise rejections
-        if (!finished) {
-          gen.throw(err)
-        }
-      })
+      .catch(ignoreJobFailure)
 
     try {
       yield * gen
     } finally {
-      finished = true
-      // abort any in-progress operations
+      walkController.abort()
       queue.abort()
     }
   }
