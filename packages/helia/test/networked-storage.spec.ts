@@ -321,7 +321,7 @@ describe('networked-storage', () => {
       expect(await toBuffer(session.get(root.cid))).to.equalBytes(root.block)
       expect(await toBuffer(session.get(child.cid))).to.equalBytes(child.block)
       expect(sessions).to.have.lengthOf(1)
-      expect(sessions[0].findNewProviders.getCall(0).args[0].toString()).to.equal(root.cid.toString())
+      expect(sessions[0].findNewProviders.getCall(0).args[0].equals(root.cid)).to.be.true()
     })
   })
 
