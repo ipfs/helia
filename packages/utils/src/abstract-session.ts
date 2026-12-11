@@ -47,6 +47,7 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
   private readonly evictionFilter: Filter
   private readonly initialProviders: Array<CID | Multiaddr | Multiaddr[]>
   private readonly cidPeerFilterSize: number
+  private readonly root?: CID
 
   constructor (components: AbstractSessionComponents, init: AbstractCreateSessionOptions) {
     super()
@@ -62,6 +63,7 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
     this.providers = []
     this.evictionFilter = createScalableCuckooFilter(this.maxProviders)
     this.initialProviders = [...(init.providers ?? [])]
+    this.root = init.root
   }
 
   async retrieve (cid: CID, options: BlockRetrievalOptions<RetrieveBlockProgressEvents> = {}): Promise<Uint8Array> {
@@ -88,8 +90,12 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
 
     if (this.initialPeerSearchComplete == null) {
       first = true
-      this.log = this.logger.forComponent(`${this.logName}:${cid}`)
-      this.initialPeerSearchComplete = this.findProviders(cid, this.minProviders, options)
+
+      // the root block may already be local, so search for providers of the
+      // root rather than whatever block this session happens to retrieve first
+      const root = this.root ?? cid
+      this.log = this.logger.forComponent(`${this.logName}:${root}`)
+      this.initialPeerSearchComplete = this.findProviders(root, this.minProviders, options)
     }
 
     let foundBlock = false

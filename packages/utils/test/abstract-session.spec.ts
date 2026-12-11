@@ -9,7 +9,7 @@ import { CID } from 'multiformats/cid'
 import { raceSignal } from 'race-signal'
 import Sinon from 'sinon'
 import { AbstractSession } from '../src/abstract-session.ts'
-import type { BlockRetrievalOptions } from '@helia/interface'
+import type { BlockRetrievalOptions, CreateSessionOptions } from '@helia/interface'
 import type { PeerId } from '@libp2p/interface'
 import type { Multiaddr } from '@multiformats/multiaddr'
 import type { ProgressEvent } from 'progress-events'
@@ -22,10 +22,11 @@ interface SessionPeer {
 class Session extends AbstractSession<SessionPeer, ProgressEvent> {
   public readonly name = 'test-session'
 
-  constructor () {
+  constructor (init: CreateSessionOptions = {}) {
     super({
       logger: defaultLogger()
     }, {
+      ...init,
       name: 'test'
     })
   }
@@ -70,6 +71,51 @@ describe('abstract-session', () => {
     session.queryProvider.withArgs(cid).resolves(block)
 
     await expect(session.retrieve(cid)).to.eventually.deep.equal(block)
+  })
+
+  it('should find initial providers for the session root', async () => {
+    const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
+    const child = CID.parse('bafkreiafj3pmdubbd5re73imxsu5j6kabmheshcdoqvpfrnqvpv7bsmq3a')
+    const block = Uint8Array.from([0, 1, 2, 3])
+    const provider: SessionPeer = {
+      id: peerIdFromPrivateKey(await generateKeyPair('Ed25519')),
+      fallback: false
+    }
+
+    const session = new Session({ root })
+
+    // only the root has providers
+    session.findNewProviders.callsFake(async function * (cid: CID) {
+      if (cid.equals(root)) {
+        yield provider
+      }
+    })
+    session.queryProvider.withArgs(child, provider).resolves(block)
+
+    // the root block is local so the first retrieval is the child
+    await expect(session.retrieve(child)).to.eventually.deep.equal(block)
+    expect(session.findNewProviders.callCount).to.equal(1)
+    expect(session.findNewProviders.getCall(0).args[0].equals(root)).to.be.true()
+  })
+
+  it('should find initial providers for the session root when it is retrieved first', async () => {
+    const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
+    const block = Uint8Array.from([0, 1, 2, 3])
+    const provider: SessionPeer = {
+      id: peerIdFromPrivateKey(await generateKeyPair('Ed25519')),
+      fallback: false
+    }
+
+    const session = new Session({ root })
+
+    session.findNewProviders.callsFake(async function * () {
+      yield provider
+    })
+    session.queryProvider.withArgs(root, provider).resolves(block)
+
+    await expect(session.retrieve(root)).to.eventually.deep.equal(block)
+    expect(session.findNewProviders.callCount).to.equal(1)
+    expect(session.findNewProviders.getCall(0).args[0].equals(root)).to.be.true()
   })
 
   it('should request blocks from new providers as they are discovered', async () => {

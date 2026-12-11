@@ -118,6 +118,36 @@ describe('session', () => {
     expect(session.providers.length).to.equal(DEFAULT_SESSION_MAX_PROVIDERS)
   })
 
+  it('should find initial providers for the session root', async () => {
+    const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
+    const session = createBitswapSession(components, { root })
+    const provider = {
+      id: peerIdFromPrivateKey(await generateKeyPair('Ed25519')).toCID(),
+      multiaddrs: [
+        multiaddr('/ip4/41.41.41.41/tcp/1234')
+      ],
+      router: 'test-routing',
+      fallback: false
+    }
+
+    // only the root has providers, the root block is already local so the
+    // first retrieval is a child block
+    components.network.findProviders.callsFake(async function * (key) {
+      if (key.equals(root)) {
+        yield provider
+      }
+    })
+    components.wantList.wantSessionBlock.withArgs(cid, peerIdFromCID(provider.id)).resolves({
+      sender: peerIdFromCID(provider.id),
+      has: true,
+      cid,
+      block
+    })
+
+    await expect(session.retrieve(cid)).to.eventually.deep.equal(block)
+    expect(components.network.findProviders.getCall(0).args[0].equals(root)).to.be.true()
+  })
+
   it('should error when creating a session when no peers or providers have the block', async () => {
     const session = createBitswapSession(components, {})
 
