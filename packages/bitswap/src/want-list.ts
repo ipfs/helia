@@ -187,27 +187,30 @@ export class WantList extends TypedEventEmitter<WantListEvents> implements Start
       entry.wantType = WantType.WantBlock
     }
 
-    // broadcast changes
-    await this.sendMessagesDebounced()
-
-    try {
-      if (options.wantType === WantType.WantBlock) {
-        const event = await raceEvent<CustomEvent<WantBlockResult>>(this, 'block', options?.signal, {
-          filter: (event) => {
-            return uint8ArrayEquals(cid.multihash.digest, event.detail.cid.multihash.digest)
-          },
-          errorMessage: 'Want was aborted'
-        })
-
-        return event.detail
-      }
-
-      const event = await raceEvent<CustomEvent<WantPresenceResult>>(this, 'presence', options?.signal, {
-        filter: (event) => {
-          return uint8ArrayEquals(cid.multihash.digest, event.detail.cid.multihash.digest)
-        },
+    // listen for the response before sending the want - sending first waits for
+    // any send that is already in flight, and a peer that connects in the
+    // meantime is sent the full wantlist, this want included. If it responded
+    // before we listened, the response was dropped and the want never resolved
+    const filter = (event: CustomEvent<WantBlockResult | WantPresenceResult>): boolean => {
+      return uint8ArrayEquals(cid.multihash.digest, event.detail.cid.multihash.digest)
+    }
+    const response = options.wantType === WantType.WantBlock
+      ? raceEvent<CustomEvent<WantBlockResult>>(this, 'block', options?.signal, {
+        filter,
         errorMessage: 'Want was aborted'
       })
+      : raceEvent<CustomEvent<WantPresenceResult>>(this, 'presence', options?.signal, {
+        filter,
+        errorMessage: 'Want was aborted'
+      })
+    // the signal may abort while we are still waiting to send
+    response.catch(() => {})
+
+    try {
+      // broadcast changes
+      await this.sendMessagesDebounced()
+
+      const event = await response
 
       return event.detail
     } finally {
