@@ -88,12 +88,13 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
     // if this is the first time this session has been used
     let first = false
 
+    // the root block may already be local, so search for providers of the root
+    // rather than whatever block this session happens to retrieve first.
+    // Sessions created without a root use the first CID they retrieve
+    const root = this.root ?? cid
+
     if (this.initialPeerSearchComplete == null) {
       first = true
-
-      // the root block may already be local, so search for providers of the
-      // root rather than whatever block this session happens to retrieve first
-      const root = this.root ?? cid
       this.log = this.logger.forComponent(`${this.logName}:${root}`)
       this.initialPeerSearchComplete = this.findProviders(root, this.minProviders, options)
     }
@@ -209,11 +210,11 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
         await raceSignal(this.initialPeerSearchComplete, options.signal)
 
         if (first) {
-          this.log('found initial session peers for %c', cid)
+          this.log('found initial session peers for %c', root)
         }
       } catch (err) {
         if (first) {
-          this.log('failed to find initial session peers for %c - %e', cid, err)
+          this.log('failed to find initial session peers for %c - %e', root, err)
         }
 
         this.requests.delete(cidStr)

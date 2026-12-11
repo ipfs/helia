@@ -152,8 +152,8 @@ describe('trustless-gateway-block-broker', () => {
   it('finds session providers for the session root', async () => {
     const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
 
-    // only the root has providers, the root block is already local so the
-    // first retrieval is a child block
+    // simulate a session whose root block is already local: only the root has
+    // providers and the first retrieval is a different CID
     routing.findProviders.callsFake(async function * (key) {
       if (key.equals(root)) {
         yield goodGatewayPeer

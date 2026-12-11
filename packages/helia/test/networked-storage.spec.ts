@@ -289,8 +289,7 @@ describe('networked-storage', () => {
       // session is the child
       await blockstore.put(root.cid, root.block)
 
-      // only the root is announced to routing, the child has no providers of
-      // its own
+      // only the root has providers, the child has none of its own
       const provider: TestProvider = { id: 'root-provider', fallback: false }
       const sessions: TestSession[] = []
       const broker: BlockBroker = {

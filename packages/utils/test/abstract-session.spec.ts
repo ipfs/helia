@@ -98,7 +98,7 @@ describe('abstract-session', () => {
     expect(session.findNewProviders.getCall(0).args[0].equals(root)).to.be.true()
   })
 
-  it('should find initial providers for the session root when it is retrieved first', async () => {
+  it('should search for session root providers once when the root is retrieved first', async () => {
     const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
     const block = Uint8Array.from([0, 1, 2, 3])
     const provider: SessionPeer = {

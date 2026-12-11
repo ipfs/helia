@@ -206,11 +206,12 @@ export interface CreateSessionOptions <ProgressEvents extends ProgressEvent<any,
   cidPeerFilterSize?: number
 
   /**
-   * The root CID of the session. Block broker sessions search for their
-   * initial providers using this CID. If it is not set, the first CID
-   * retrieved through the session is used instead.
+   * The root CID of the session. Block broker sessions should search for their
+   * initial providers using this CID. If it is not set, they search for the
+   * first CID retrieved through the session instead.
    *
-   * `Blocks.createSession` sets this from its `root` argument.
+   * This is ignored by `Blocks.createSession`, which always uses its `root`
+   * argument.
    */
   root?: CID
 }
