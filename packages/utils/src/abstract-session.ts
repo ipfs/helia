@@ -88,10 +88,7 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
     // if this is the first time this session has been used
     let first = false
 
-    // only used by the initial provider search. The root block may already be
-    // local, so search for providers of the root rather than whatever block
-    // this session happens to retrieve first. Sessions created without a root
-    // use the first CID they retrieve.
+    // the root block may already be local so search for its providers instead
     const root = this.root ?? cid
 
     if (this.initialPeerSearchComplete == null) {
