@@ -5,7 +5,6 @@ import { Key } from 'interface-datastore'
 import { base36 } from 'multiformats/bases/base36'
 import { CID } from 'multiformats/cid'
 import { CustomProgressEvent } from 'progress-events'
-import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import type { CodecLoader } from '@helia/interface'
 import type { AddOptions, IsPinnedOptions, LsOptions, Pin, Pins, RmOptions } from '@helia/interface'
 import type { AbortOptions } from '@libp2p/interface'
@@ -53,6 +52,17 @@ function toDSKey (cid: CID): Key {
   return new Key(`${DATASTORE_PIN_PREFIX}${cid.toString(DATASTORE_ENCODING)}`)
 }
 
+/**
+ * Returns true if the passed `pinnedBy` entry refers to the passed pin root.
+ *
+ * Pins are stored under the v1 form of the root CID so a pin can be added with
+ * one CID version and removed with the other, but `pinnedBy` holds the bytes of
+ * whichever version was passed to `add`.
+ */
+function isPinRoot (pinnedBy: Uint8Array, cid: CID): boolean {
+  return CID.decode(pinnedBy).toV1().equals(cid.toV1())
+}
+
 export class PinsImpl implements Pins {
   private readonly datastore: Datastore
   private readonly blockstore: Blockstore
@@ -86,7 +96,7 @@ export class PinsImpl implements Pins {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock: DatastorePinnedBlock) => {
         // do not update pinned block if this block is already pinned by this CID
-        if (pinnedBlock.pinnedBy.find(c => uint8ArrayEquals(c, cid.bytes)) != null) {
+        if (pinnedBlock.pinnedBy.some(c => isPinRoot(c, cid))) {
           return false
         }
 
@@ -158,14 +168,14 @@ export class PinsImpl implements Pins {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock): boolean => {
         // do not update pinned block if this block is not pinned by this CID,
-        // the walker visits a block once for every place it appears in the DAG
-        // so this pin may have been removed from the block already
-        if (pinnedBlock.pinnedBy.find(c => uint8ArrayEquals(c, cid.bytes)) == null) {
+        // a walker can visit a block once for every place it appears in the
+        // DAG so this pin may have been removed from the block already
+        if (!pinnedBlock.pinnedBy.some(c => isPinRoot(c, cid))) {
           return false
         }
 
         pinnedBlock.pinCount--
-        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !uint8ArrayEquals(c, cid.bytes))
+        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !isPinRoot(c, cid))
         return true
       }, {
         ...options,
