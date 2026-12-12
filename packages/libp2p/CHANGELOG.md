@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.2.1](https://github.com/ipfs/helia/compare/libp2p-v2.2.0...libp2p-v2.2.1) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/delegated-routing-client bumped from ^1.0.7 to ^1.0.8
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+
 ## [2.2.0](https://github.com/ipfs/helia/compare/libp2p-v2.1.5...libp2p-v2.2.0) (2026-12-01)
 
 

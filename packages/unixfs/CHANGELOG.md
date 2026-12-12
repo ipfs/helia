@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.0.10](https://github.com/ipfs/helia/compare/unixfs-v8.0.9...unixfs-v8.0.10) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+
 ## [8.0.9](https://github.com/ipfs/helia/compare/unixfs-v8.0.8...unixfs-v8.0.9) (2026-09-29)
 
 

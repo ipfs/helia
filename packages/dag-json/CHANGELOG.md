@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.0.8](https://github.com/ipfs/helia/compare/dag-json-v6.0.7...dag-json-v6.0.8) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+
 ## [6.0.7](https://github.com/ipfs/helia/compare/dag-json-v6.0.6...dag-json-v6.0.7) (2026-12-01)
 
 

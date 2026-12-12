@@ -1,5 +1,14 @@
 # Changelog
 
+## [10.2.4](https://github.com/ipfs/helia/compare/ipns-v10.2.3...ipns-v10.2.4) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+
 ## [10.2.3](https://github.com/ipfs/helia/compare/ipns-v10.2.2...ipns-v10.2.3) (2026-12-01)
 
 

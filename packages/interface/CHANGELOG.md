@@ -5,6 +5,13 @@
 
 * expose .dns property on @helia/interface ([#465](https://github.com/ipfs/helia/issues/465)) ([8c9bb7d](https://github.com/ipfs/helia/commit/8c9bb7d224a1b786cba1fba18bffe07001a3b95d))
 
+## [7.1.3](https://github.com/ipfs/helia/compare/interface-v7.1.2...interface-v7.1.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* search for session providers using the session root ([#1186](https://github.com/ipfs/helia/issues/1186)) ([51a2ad9](https://github.com/ipfs/helia/commit/51a2ad9ff62323b39edc20386f3610c9de3afde1))
+
 ## [7.1.2](https://github.com/ipfs/helia/compare/interface-v7.1.1...interface-v7.1.2) (2026-09-29)
 
 

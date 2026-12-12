@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.0.10](https://github.com/ipfs/helia/compare/mfs-v8.0.9...mfs-v8.0.10) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/unixfs bumped from ^8.0.9 to ^8.0.10
+
 ## [8.0.9](https://github.com/ipfs/helia/compare/mfs-v8.0.8...mfs-v8.0.9) (2026-09-29)
 
 

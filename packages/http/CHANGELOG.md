@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.1.2](https://github.com/ipfs/helia/compare/http-v4.1.1...http-v4.1.2) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/delegated-routing-client bumped from ^1.0.7 to ^1.0.8
+    * @helia/fallback-router bumped from ^1.1.2 to ^1.1.3
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/trustless-gateway-client bumped from ^1.0.9 to ^1.0.10
+
 ## [4.1.1](https://github.com/ipfs/helia/compare/http-v4.1.0...http-v4.1.1) (2026-12-10)
 
 

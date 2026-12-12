@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.0.9](https://github.com/ipfs/helia/compare/utils-v3.0.8...utils-v3.0.9) (2026-12-12)
+
+
+### Bug Fixes
+
+* search for session providers using the session root ([#1186](https://github.com/ipfs/helia/issues/1186)) ([51a2ad9](https://github.com/ipfs/helia/commit/51a2ad9ff62323b39edc20386f3610c9de3afde1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+
 ## [3.0.8](https://github.com/ipfs/helia/compare/utils-v3.0.7...utils-v3.0.8) (2026-12-10)
 
 
