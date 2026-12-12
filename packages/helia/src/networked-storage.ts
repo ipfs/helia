@@ -55,7 +55,7 @@ export class NetworkedStorage extends Storage<BlockBroker> implements Blocks, St
     }
 
     const blockBrokers = this.blockBrokers
-      .map(broker => broker.createSession?.(options))
+      .map(broker => broker.createSession?.({ ...options, root }))
       .filter(broker => broker != null)
 
     if (blockBrokers.length === 0) {
