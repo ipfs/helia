@@ -323,6 +323,26 @@ describe('networked-storage', () => {
       expect(sessions).to.have.lengthOf(1)
       expect(sessions[0].findNewProviders.getCall(0).args[0].equals(root.cid)).to.be.true()
     })
+
+    it('passes the session root to block broker sessions in preference to the root option', async () => {
+      const root = await createBlock(raw.code, Uint8Array.from([0, 1, 2, 3]))
+      const other = await createBlock(raw.code, Uint8Array.from([4, 5, 6, 7]))
+      const createSession = Sinon.stub().returns(new TestSession())
+
+      storage = new NetworkedStorage({
+        ...components,
+        blockBrokers: [{
+          name: 'test-broker',
+          createSession
+        }]
+      })
+
+      storage.createSession(root.cid, {
+        root: other.cid
+      })
+
+      expect(createSession.getCall(0).args[0].root.equals(root.cid)).to.be.true()
+    })
   })
 
   describe('block verifier', () => {
