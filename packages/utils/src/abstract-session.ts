@@ -88,7 +88,7 @@ export abstract class AbstractSession<Provider extends SessionProvider, Retrieve
     // if this is the first time this session has been used
     let first = false
 
-    // the root block may already be local so search for its providers instead
+    // hosts often only announce DAG roots, so search for providers of the root
     const root = this.root ?? cid
 
     if (this.initialPeerSearchComplete == null) {
