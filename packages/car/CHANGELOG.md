@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.0.12](https://github.com/ipfs/helia/compare/car-v6.0.11...car-v6.0.12) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/utils bumped from ^3.0.8 to ^3.0.9
+  * devDependencies
+    * @helia/mfs bumped from ^8.0.9 to ^8.0.10
+    * @helia/unixfs bumped from ^8.0.9 to ^8.0.10
+
 ## [6.0.11](https://github.com/ipfs/helia/compare/car-v6.0.10...car-v6.0.11) (2026-12-10)
 
 

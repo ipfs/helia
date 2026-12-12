@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.0.23](https://github.com/ipfs/helia/compare/bitswap-v4.0.22...bitswap-v4.0.23) (2026-12-12)
+
+
+### Bug Fixes
+
+* search for session providers using the session root ([#1186](https://github.com/ipfs/helia/issues/1186)) ([51a2ad9](https://github.com/ipfs/helia/commit/51a2ad9ff62323b39edc20386f3610c9de3afde1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/libp2p bumped from ^2.2.0 to ^2.2.1
+    * @helia/utils bumped from ^3.0.8 to ^3.0.9
+
 ## [4.0.22](https://github.com/ipfs/helia/compare/bitswap-v4.0.21...bitswap-v4.0.22) (2026-12-10)
 
 

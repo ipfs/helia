@@ -1,6 +1,6 @@
 {
   "name": "@helia/http",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "A lightweight implementation of IPFS over HTTP in JavaScript",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/ipfs/helia/tree/main/packages/http#readme",
@@ -48,10 +48,10 @@
     "test:electron-main": "aegir test -t electron-main"
   },
   "dependencies": {
-    "@helia/delegated-routing-client": "^1.0.7",
-    "@helia/fallback-router": "^1.1.2",
-    "@helia/interface": "^7.1.2",
-    "@helia/trustless-gateway-client": "^1.0.9"
+    "@helia/delegated-routing-client": "^1.0.8",
+    "@helia/fallback-router": "^1.1.3",
+    "@helia/interface": "^7.1.3",
+    "@helia/trustless-gateway-client": "^1.0.10"
   },
   "devDependencies": {
     "aegir": "^48.0.11",

@@ -1,5 +1,26 @@
 # Changelog
 
+## [12.1.14](https://github.com/ipfs/helia/compare/interop-v12.1.13...interop-v12.1.14) (2026-12-12)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/bitswap bumped from ^4.0.22 to ^4.0.23
+    * @helia/car bumped from ^6.0.11 to ^6.0.12
+    * @helia/dag-cbor bumped from ^6.0.7 to ^6.0.8
+    * @helia/dag-json bumped from ^6.0.7 to ^6.0.8
+    * @helia/delegated-routing-client bumped from ^1.0.7 to ^1.0.8
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/ipns bumped from ^10.2.3 to ^10.2.4
+    * @helia/json bumped from ^6.0.6 to ^6.0.7
+    * @helia/libp2p bumped from ^2.2.0 to ^2.2.1
+    * @helia/mfs bumped from ^8.0.9 to ^8.0.10
+    * @helia/strings bumped from ^6.0.6 to ^6.0.7
+    * @helia/unixfs bumped from ^8.0.9 to ^8.0.10
+    * helia bumped from ^7.2.1 to ^7.2.2
+
 ## [12.1.13](https://github.com/ipfs/helia/compare/interop-v12.1.12...interop-v12.1.13) (2026-12-10)
 
 
