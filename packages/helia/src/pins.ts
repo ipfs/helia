@@ -94,13 +94,11 @@ export class PinsImpl implements Pins {
       getCodec: this.getCodec
     })
 
-    const isThisPin = isPinRoot(cid)
-
     for await (const node of walker.walk(cid, { ...options, depth })) {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock: DatastorePinnedBlock) => {
         // do not update pinned block if this block is already pinned by this CID
-        if (pinnedBlock.pinnedBy.some(isThisPin)) {
+        if (pinnedBlock.pinnedBy.find(c => uint8ArrayEquals(c, cid.bytes)) != null) {
           return false
         }
 
