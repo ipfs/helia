@@ -1,5 +1,4 @@
 import { AlreadyPinnedError, depthFirstWalker } from '@helia/utils'
-import * as dagPb from '@ipld/dag-pb'
 import { InvalidParametersError } from '@libp2p/interface'
 import * as cborg from 'cborg'
 import { Key } from 'interface-datastore'
@@ -56,13 +55,8 @@ function toDSKey (cid: CID): Key {
 
 function isPinRoot (cid: CID): (pinnedBy: Uint8Array) => boolean {
   const v1 = cid.toV1()
-  const forms = [v1.bytes]
 
-  if (v1.code === dagPb.code) {
-    forms.push(v1.multihash.bytes)
-  }
-
-  return (pinnedBy) => forms.some(bytes => uint8ArrayEquals(pinnedBy, bytes))
+  return (pinnedBy) => CID.decode(pinnedBy).toV1().equals(v1)
 }
 
 export class PinsImpl implements Pins {
