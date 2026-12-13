@@ -55,13 +55,8 @@ function toDSKey (cid: CID): Key {
 }
 
 /**
- * Returns a function that tests whether a `pinnedBy` entry refers to the passed
- * pin root.
- *
- * Pins are stored under the v1 form of the root CID so a pin can be added with
- * one CID version and removed with the other, but `pinnedBy` holds the bytes of
- * whichever version was passed to `add`. A dag-pb root may have been passed as
- * a v0 CID, whose bytes are its multihash, so that form matches too.
+ * Matches `pinnedBy` entries for this root in either CID version (v0 bytes are
+ * the multihash)
  */
 function isPinRoot (cid: CID): (pinnedBy: Uint8Array) => boolean {
   const v1 = cid.toV1()
