@@ -167,9 +167,7 @@ export class PinsImpl implements Pins {
     for await (const node of walker.walk(cid, { ...options, depth: pin.depth })) {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock): boolean => {
-        // do not update pinned block if this block is not pinned by this CID,
-        // a walker can visit a block once for every place it appears in the
-        // DAG so this pin may have been removed from the block already
+        // do not update pinned block if this block is not pinned by this CID
         if (!pinnedBlock.pinnedBy.some(c => isPinRoot(c, cid))) {
           return false
         }
