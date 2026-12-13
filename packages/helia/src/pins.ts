@@ -54,10 +54,6 @@ function toDSKey (cid: CID): Key {
   return new Key(`${DATASTORE_PIN_PREFIX}${cid.toString(DATASTORE_ENCODING)}`)
 }
 
-/**
- * Matches `pinnedBy` entries for this root in either CID version (v0 bytes are
- * the multihash)
- */
 function isPinRoot (cid: CID): (pinnedBy: Uint8Array) => boolean {
   const v1 = cid.toV1()
   const forms = [v1.bytes]
