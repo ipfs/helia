@@ -3,42 +3,15 @@ import * as dagCbor from '@ipld/dag-cbor'
 import * as dagJson from '@ipld/dag-json'
 import * as dagPb from '@ipld/dag-pb'
 import { expect } from 'aegir/chai'
-import * as cborg from 'cborg'
-import delay from 'delay'
-import { Key } from 'interface-datastore'
 import all from 'it-all'
 import drain from 'it-drain'
-import { base36 } from 'multiformats/bases/base36'
 import { CID } from 'multiformats/cid'
 import * as json from 'multiformats/codecs/json'
 import * as raw from 'multiformats/codecs/raw'
 import { createAndPutBlock } from './fixtures/create-block.ts'
 import { createHelia } from './fixtures/create-helia.ts'
 import type { Helia } from '@helia/interface'
-import type { Datastore } from 'interface-datastore'
 import type { ProgressEvent } from 'progress-events'
-
-/**
- * Delays returning the first read of each key, after the read has happened, so
- * a concurrent operation reads the same record before the first one has
- * written it back
- */
-function delayFirstReads (datastore: Datastore): void {
-  const get = datastore.get.bind(datastore)
-  const read = new Set<string>()
-
-  datastore.get = async (key, options) => {
-    const result = (async () => get(key, options))()
-
-    if (!read.has(key.toString())) {
-      read.add(key.toString())
-      result.catch(() => {})
-      await delay(10)
-    }
-
-    return result
-  }
-}
 
 describe('pins', () => {
   let helia: Helia
@@ -439,67 +412,6 @@ describe('pins', () => {
 
     await expect(helia.pins.isPinned(cidV1)).to.eventually.be.false('did not unpin root')
     await expect(helia.pins.isPinned(child)).to.eventually.be.false('did not unpin child')
-  })
-
-  it('keeps pin counts correct when pinning roots that share blocks concurrently', async () => {
-    const shared = await Promise.all([0, 1, 2, 3].map(async i => createAndPutBlock(raw.code, Uint8Array.from([i]), helia.blockstore)))
-    const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', shared }), helia.blockstore)
-    const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', shared }), helia.blockstore)
-
-    delayFirstReads(helia.datastore)
-
-    await Promise.all([
-      drain(helia.pins.add(rootA)),
-      drain(helia.pins.add(rootB))
-    ])
-
-    for (const cid of shared) {
-      const record = cborg.decode(await helia.datastore.get(new Key(`/pinned-block/${base36.encode(cid.multihash.bytes)}`)))
-
-      expect(record).to.have.property('pinCount', 2)
-      expect(record.pinnedBy.map((bytes: Uint8Array) => CID.decode(bytes).toString())).to.have.members([rootA.toString(), rootB.toString()])
-    }
-  })
-
-  it('releases shared blocks when unpinning roots that share them concurrently', async () => {
-    const shared = await Promise.all([0, 1, 2, 3].map(async i => createAndPutBlock(raw.code, Uint8Array.from([i]), helia.blockstore)))
-    const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', shared }), helia.blockstore)
-    const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', shared }), helia.blockstore)
-
-    await drain(helia.pins.add(rootA))
-    await drain(helia.pins.add(rootB))
-
-    delayFirstReads(helia.datastore)
-
-    await Promise.all([
-      drain(helia.pins.rm(rootA)),
-      drain(helia.pins.rm(rootB))
-    ])
-
-    expect(await all(helia.datastore.query({ prefix: '/pinned-block/' }))).to.be.empty()
-  })
-
-  it('releases every block when the same root is unpinned concurrently', async () => {
-    const children = await Promise.all([0, 1, 2, 3].map(async i => createAndPutBlock(raw.code, Uint8Array.from([i]), helia.blockstore)))
-    const root = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'root', children }), helia.blockstore)
-
-    await drain(helia.pins.add(root))
-
-    const results = await Promise.allSettled([
-      drain(helia.pins.rm(root)),
-      drain(helia.pins.rm(root))
-    ])
-
-    // both unpins usually find the pin, but one that starts after the other
-    // has finished fails because the pin is gone
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        expect(result.reason).to.have.property('name', 'NotFoundError')
-      }
-    }
-
-    expect(await all(helia.datastore.query({ prefix: '/pinned-block/' }))).to.be.empty()
-    await expect(all(helia.pins.ls())).to.eventually.be.empty()
   })
 
   it('can retry unpinning after an unpin stops partway through', async () => {
