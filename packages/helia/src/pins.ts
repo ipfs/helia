@@ -79,6 +79,12 @@ export class PinsImpl implements Pins {
   private readonly blockstore: Blockstore
   private readonly getCodec: CodecLoader
 
+  /**
+   * Updating a pinned block record reads it, changes it and writes it back, so
+   * updates to the same record are run one at a time
+   */
+  readonly #blockLocks = new Map<string, Promise<void>>()
+
   constructor (datastore: Datastore, blockstore: Blockstore, getCodec: CodecLoader) {
     this.datastore = datastore
     this.blockstore = blockstore
@@ -134,7 +140,27 @@ export class PinsImpl implements Pins {
    */
   async #updatePinnedBlock (cid: CID, withPinnedBlock: WithPinnedBlockCallback, options: AddOptions): Promise<void> {
     const blockKey = new Key(`${DATASTORE_BLOCK_PREFIX}${DATASTORE_ENCODING.encode(cid.multihash.bytes)}`)
+    const lockKey = blockKey.toString()
+    const previous = this.#blockLocks.get(lockKey) ?? Promise.resolve()
+    let release!: () => void
+    const released = new Promise<void>(resolve => { release = resolve })
+    const current = previous.then(async () => released)
+    this.#blockLocks.set(lockKey, current)
 
+    await previous
+
+    try {
+      await this.#updatePinnedBlockRecord(cid, blockKey, withPinnedBlock, options)
+    } finally {
+      release()
+
+      if (this.#blockLocks.get(lockKey) === current) {
+        this.#blockLocks.delete(lockKey)
+      }
+    }
+  }
+
+  async #updatePinnedBlockRecord (cid: CID, blockKey: Key, withPinnedBlock: WithPinnedBlockCallback, options: AddOptions): Promise<void> {
     let pinnedBlock: DatastorePinnedBlock = {
       pinCount: 0,
       pinnedBy: []
@@ -154,11 +180,12 @@ export class PinsImpl implements Pins {
       return
     }
 
-    if (pinnedBlock.pinCount === 0) {
+    if (pinnedBlock.pinCount <= 0) {
       if (await this.datastore.has(blockKey)) {
         await this.datastore.delete(blockKey)
-        return
       }
+
+      return
     }
 
     await this.datastore.put(blockKey, cborg.encode(pinnedBlock), options)
@@ -169,8 +196,6 @@ export class PinsImpl implements Pins {
     const pinKey = toDSKey(cid)
     const buf = await this.datastore.get(pinKey, options)
     const pin = cborg.decode(buf)
-
-    await this.datastore.delete(pinKey, options)
 
     const walker = (options.walker ?? depthFirstWalker())({
       blockstore: this.blockstore,
@@ -197,6 +222,10 @@ export class PinsImpl implements Pins {
 
       yield childCid
     }
+
+    // only delete the pin once every block is released, so an unpin that stops
+    // partway through can be retried
+    await this.datastore.delete(pinKey, options)
   }
 
   async * ls (options: LsOptions = {}): AsyncGenerator<Pin, void, undefined> {
