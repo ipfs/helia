@@ -1,10 +1,12 @@
 import { AlreadyPinnedError, depthFirstWalker } from '@helia/utils'
+import * as dagPb from '@ipld/dag-pb'
 import { InvalidParametersError } from '@libp2p/interface'
 import * as cborg from 'cborg'
 import { Key } from 'interface-datastore'
 import { base36 } from 'multiformats/bases/base36'
 import { CID } from 'multiformats/cid'
 import { CustomProgressEvent } from 'progress-events'
+import { equals as uint8ArrayEquals } from 'uint8arrays/equals'
 import type { CodecLoader } from '@helia/interface'
 import type { AddOptions, IsPinnedOptions, LsOptions, Pin, Pins, RmOptions } from '@helia/interface'
 import type { AbortOptions } from '@libp2p/interface'
@@ -53,14 +55,23 @@ function toDSKey (cid: CID): Key {
 }
 
 /**
- * Returns true if the passed `pinnedBy` entry refers to the passed pin root.
+ * Returns a function that tests whether a `pinnedBy` entry refers to the passed
+ * pin root.
  *
  * Pins are stored under the v1 form of the root CID so a pin can be added with
  * one CID version and removed with the other, but `pinnedBy` holds the bytes of
- * whichever version was passed to `add`.
+ * whichever version was passed to `add`. A dag-pb root may have been passed as
+ * a v0 CID, whose bytes are its multihash, so that form matches too.
  */
-function isPinRoot (pinnedBy: Uint8Array, cid: CID): boolean {
-  return CID.decode(pinnedBy).toV1().equals(cid.toV1())
+function isPinRoot (cid: CID): (pinnedBy: Uint8Array) => boolean {
+  const v1 = cid.toV1()
+  const forms = [v1.bytes]
+
+  if (v1.code === dagPb.code) {
+    forms.push(v1.multihash.bytes)
+  }
+
+  return (pinnedBy) => forms.some(bytes => uint8ArrayEquals(pinnedBy, bytes))
 }
 
 export class PinsImpl implements Pins {
@@ -92,11 +103,13 @@ export class PinsImpl implements Pins {
       getCodec: this.getCodec
     })
 
+    const isThisPin = isPinRoot(cid)
+
     for await (const node of walker.walk(cid, { ...options, depth })) {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock: DatastorePinnedBlock) => {
         // do not update pinned block if this block is already pinned by this CID
-        if (pinnedBlock.pinnedBy.some(c => isPinRoot(c, cid))) {
+        if (pinnedBlock.pinnedBy.some(isThisPin)) {
           return false
         }
 
@@ -164,16 +177,18 @@ export class PinsImpl implements Pins {
       getCodec: this.getCodec
     })
 
+    const isThisPin = isPinRoot(cid)
+
     for await (const node of walker.walk(cid, { ...options, depth: pin.depth })) {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock): boolean => {
         // do not update pinned block if this block is not pinned by this CID
-        if (!pinnedBlock.pinnedBy.some(c => isPinRoot(c, cid))) {
+        if (!pinnedBlock.pinnedBy.some(isThisPin)) {
           return false
         }
 
         pinnedBlock.pinCount--
-        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !isPinRoot(c, cid))
+        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !isThisPin(c))
         return true
       }, {
         ...options,
