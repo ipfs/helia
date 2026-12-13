@@ -302,7 +302,6 @@ describe('pins', () => {
 
     await expect(helia.blockstore.has(rootA)).to.eventually.be.false('did not garbage collect rootA')
 
-    // removing the last pin releases everything
     await drain(helia.pins.rm(rootB))
 
     for (const [name, cid] of Object.entries({ rootB, dir1, dir2, file })) {
@@ -324,11 +323,9 @@ describe('pins', () => {
 
     await expect(helia.pins.isPinned(file)).to.eventually.be.false('did not unpin file')
 
-    // no pinned block record should be left behind, e.g. one with a negative
-    // pin count
+    // no pinned block record should be left behind
     expect(await all(helia.datastore.query({ prefix: '/pinned-block/' }))).to.be.empty()
 
-    // the block can be pinned and unpinned again
     await drain(helia.pins.add(root))
     await expect(helia.pins.isPinned(file)).to.eventually.be.true('did not re-pin file')
 
@@ -357,7 +354,6 @@ describe('pins', () => {
     await expect(helia.blockstore.has(shared)).to.eventually.be.true('garbage collected shared block while rootA was pinned')
     await expect(helia.blockstore.has(rootB)).to.eventually.be.false('did not garbage collect rootB')
 
-    // removing the last pin releases the shared block
     await drain(helia.pins.rm(rootA))
 
     await expect(helia.pins.isPinned(shared)).to.eventually.be.false('did not unpin shared block')
@@ -420,16 +416,10 @@ describe('pins', () => {
 
     await drain(helia.pins.add(root))
 
-    // stop consuming the unpin partway through the DAG
-    let unpinned = 0
-
-    for await (const cid of helia.pins.rm(root)) { // eslint-disable-line @typescript-eslint/no-unused-vars
-      unpinned++
-
-      if (unpinned === 2) {
-        break
-      }
-    }
+    const unpin = helia.pins.rm(root)
+    await unpin.next()
+    await unpin.next()
+    await unpin.return()
 
     // the pin is still listed so the unpin can be retried
     await expect(all(helia.pins.ls())).to.eventually.have.lengthOf(1)
