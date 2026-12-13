@@ -15,7 +15,30 @@ import * as raw from 'multiformats/codecs/raw'
 import { createAndPutBlock } from './fixtures/create-block.ts'
 import { createHelia } from './fixtures/create-helia.ts'
 import type { Helia } from '@helia/interface'
+import type { Datastore } from 'interface-datastore'
 import type { ProgressEvent } from 'progress-events'
+
+/**
+ * Delays returning the first read of each key, after the read has happened, so
+ * a concurrent operation reads the same record before the first one has
+ * written it back
+ */
+function delayFirstReads (datastore: Datastore): void {
+  const get = datastore.get.bind(datastore)
+  const read = new Set<string>()
+
+  datastore.get = async (key, options) => {
+    const result = (async () => get(key, options))()
+
+    if (!read.has(key.toString())) {
+      read.add(key.toString())
+      result.catch(() => {})
+      await delay(10)
+    }
+
+    return result
+  }
+}
 
 describe('pins', () => {
   let helia: Helia
@@ -423,21 +446,7 @@ describe('pins', () => {
     const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', shared }), helia.blockstore)
     const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', shared }), helia.blockstore)
 
-    // delay returning the first read of each record, so the other add reads
-    // the record before the first one has written it back
-    const get = helia.datastore.get.bind(helia.datastore)
-    const read = new Set<string>()
-    helia.datastore.get = async (key, options) => {
-      const result = (async () => get(key, options))()
-
-      if (!read.has(key.toString())) {
-        read.add(key.toString())
-        result.catch(() => {})
-        await delay(10)
-      }
-
-      return result
-    }
+    delayFirstReads(helia.datastore)
 
     await Promise.all([
       drain(helia.pins.add(rootA)),
@@ -460,6 +469,8 @@ describe('pins', () => {
     await drain(helia.pins.add(rootA))
     await drain(helia.pins.add(rootB))
 
+    delayFirstReads(helia.datastore)
+
     await Promise.all([
       drain(helia.pins.rm(rootA)),
       drain(helia.pins.rm(rootB))
@@ -479,7 +490,8 @@ describe('pins', () => {
       drain(helia.pins.rm(root))
     ])
 
-    // the second unpin may start after the first has removed the pin
+    // both unpins usually find the pin, but one that starts after the other
+    // has finished fails because the pin is gone
     for (const result of results) {
       if (result.status === 'rejected') {
         expect(result.reason).to.have.property('name', 'NotFoundError')
