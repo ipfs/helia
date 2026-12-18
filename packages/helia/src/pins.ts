@@ -158,7 +158,7 @@ export class PinsImpl implements Pins {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock): boolean => {
         pinnedBlock.pinCount--
-        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => uint8ArrayEquals(c, cid.bytes))
+        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !uint8ArrayEquals(c, cid.bytes))
         return true
       }, {
         ...options,

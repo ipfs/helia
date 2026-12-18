@@ -7,6 +7,7 @@ import * as raw from 'multiformats/codecs/raw'
 import { createAndPutBlock } from './fixtures/create-block.ts'
 import { createHelia } from './fixtures/create-helia.ts'
 import type { GcEvents, Helia } from '@helia/interface'
+import type { CID } from 'multiformats/cid'
 
 describe('gc', () => {
   let helia: Helia
@@ -24,6 +25,38 @@ describe('gc', () => {
     if (helia != null) {
       await helia.stop()
     }
+  })
+
+  it('does not garbage collect a block of a DAG that was unpinned and pinned again, after another DAG sharing the block is unpinned', async () => {
+    const shared = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const createRoot = async (name: string): Promise<CID> => createAndPutBlock(dagPb.code, dagPb.encode({
+      Data: new TextEncoder().encode(name),
+      Links: [{
+        Hash: shared,
+        Name: 'shared'
+      }]
+    }), helia.blockstore)
+    const root1 = await createRoot('root1')
+    const root2 = await createRoot('root2')
+
+    await drain(helia.pins.add(root1))
+    await drain(helia.pins.add(root2))
+    await drain(helia.pins.rm(root1))
+    await drain(helia.pins.add(root1))
+    await drain(helia.pins.rm(root2))
+
+    await expect(helia.pins.isPinned(shared)).to.eventually.be.true('shared block is not pinned, but root1 links to it')
+
+    await helia.gc()
+
+    await expect(helia.blockstore.has(root1)).to.eventually.be.true()
+    await expect(helia.blockstore.has(shared)).to.eventually.be.true()
+
+    // and nothing is left behind once no pin needs it
+    await drain(helia.pins.rm(root1))
+    await helia.gc()
+
+    await expect(helia.blockstore.has(shared)).to.eventually.be.false()
   })
 
   it('pins a dag-pb node and does not garbage collect it or its children', async () => {
