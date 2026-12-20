@@ -274,4 +274,159 @@ describe('pins', () => {
 
     expect(order.map((c: any) => c.toString())).to.deep.equal([root, a, b, c, d].map(c => c.toString()))
   })
+
+  it('keeps a block pinned by another root when unpinning a DAG that links to it more than once', async () => {
+    // rootA -> dir1, dir2
+    // rootB -> dir1, dir2
+    // dir1 -> file
+    // dir2 -> file
+    const file = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const dir1 = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'dir1', file }), helia.blockstore)
+    const dir2 = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'dir2', file }), helia.blockstore)
+    const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', children: [dir1, dir2] }), helia.blockstore)
+    const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', children: [dir1, dir2] }), helia.blockstore)
+
+    await drain(helia.pins.add(rootA))
+    await drain(helia.pins.add(rootB))
+    await drain(helia.pins.rm(rootA))
+
+    for (const [name, cid] of Object.entries({ rootB, dir1, dir2, file })) {
+      await expect(helia.pins.isPinned(cid)).to.eventually.be.true(`unpinned ${name} while rootB was pinned`)
+    }
+
+    await helia.gc()
+
+    for (const [name, cid] of Object.entries({ rootB, dir1, dir2, file })) {
+      await expect(helia.blockstore.has(cid)).to.eventually.be.true(`garbage collected ${name} while rootB was pinned`)
+    }
+
+    await expect(helia.blockstore.has(rootA)).to.eventually.be.false('did not garbage collect rootA')
+
+    await drain(helia.pins.rm(rootB))
+
+    for (const [name, cid] of Object.entries({ rootB, dir1, dir2, file })) {
+      await expect(helia.pins.isPinned(cid)).to.eventually.be.false(`did not unpin ${name}`)
+    }
+  })
+
+  it('unpins a block the unpinned DAG links to more than once', async () => {
+    // root -> dir1, dir2
+    // dir1 -> file
+    // dir2 -> file
+    const file = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const dir1 = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'dir1', file }), helia.blockstore)
+    const dir2 = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'dir2', file }), helia.blockstore)
+    const root = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'root', children: [dir1, dir2] }), helia.blockstore)
+
+    await drain(helia.pins.add(root))
+    await drain(helia.pins.rm(root))
+
+    await expect(helia.pins.isPinned(file)).to.eventually.be.false('did not unpin file')
+
+    // no pinned block record should be left behind
+    expect(await all(helia.datastore.query({ prefix: '/pinned-block/' }))).to.be.empty()
+
+    await drain(helia.pins.add(root))
+    await expect(helia.pins.isPinned(file)).to.eventually.be.true('did not re-pin file')
+
+    await drain(helia.pins.rm(root))
+    await expect(helia.pins.isPinned(file)).to.eventually.be.false('did not unpin file again')
+  })
+
+  it('keeps a shared block pinned when a root is unpinned, re-pinned and another root is unpinned', async () => {
+    // rootA -> shared
+    // rootB -> shared
+    const shared = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', shared }), helia.blockstore)
+    const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', shared }), helia.blockstore)
+
+    await drain(helia.pins.add(rootA))
+    await drain(helia.pins.add(rootB))
+    await drain(helia.pins.rm(rootA))
+    await drain(helia.pins.add(rootA))
+    await drain(helia.pins.rm(rootB))
+
+    await expect(helia.pins.isPinned(shared)).to.eventually.be.true('unpinned shared block while rootA was pinned')
+
+    await helia.gc()
+
+    await expect(helia.blockstore.has(rootA)).to.eventually.be.true('garbage collected rootA while it was pinned')
+    await expect(helia.blockstore.has(shared)).to.eventually.be.true('garbage collected shared block while rootA was pinned')
+    await expect(helia.blockstore.has(rootB)).to.eventually.be.false('did not garbage collect rootB')
+
+    await drain(helia.pins.rm(rootA))
+
+    await expect(helia.pins.isPinned(shared)).to.eventually.be.false('did not unpin shared block')
+  })
+
+  it('unpins a shared block once every root that pinned it is unpinned', async () => {
+    // rootA -> shared
+    // rootB -> shared
+    const shared = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const rootA = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootA', shared }), helia.blockstore)
+    const rootB = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'rootB', shared }), helia.blockstore)
+
+    await drain(helia.pins.add(rootA))
+    await drain(helia.pins.add(rootB))
+
+    await drain(helia.pins.rm(rootA))
+    await expect(helia.pins.isPinned(shared)).to.eventually.be.true('unpinned shared block while rootB was pinned')
+
+    await drain(helia.pins.rm(rootB))
+    await expect(helia.pins.isPinned(shared)).to.eventually.be.false('did not unpin shared block')
+  })
+
+  it('unpins a block pinned with a v0 CID using a v1 CID', async () => {
+    const child = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const cidV1 = await createAndPutBlock(dagPb.code, dagPb.encode({
+      Links: [{
+        Name: 'child',
+        Hash: child
+      }]
+    }), helia.blockstore)
+    const cidV0 = CID.createV0(cidV1.multihash)
+
+    await drain(helia.pins.add(cidV0))
+    await drain(helia.pins.rm(cidV1))
+
+    await expect(helia.pins.isPinned(cidV1)).to.eventually.be.false('did not unpin root')
+    await expect(helia.pins.isPinned(child)).to.eventually.be.false('did not unpin child')
+  })
+
+  it('unpins a block pinned with a v1 CID using a v0 CID', async () => {
+    const child = await createAndPutBlock(raw.code, Uint8Array.from([0, 1, 2, 3]), helia.blockstore)
+    const cidV1 = await createAndPutBlock(dagPb.code, dagPb.encode({
+      Links: [{
+        Name: 'child',
+        Hash: child
+      }]
+    }), helia.blockstore)
+    const cidV0 = CID.createV0(cidV1.multihash)
+
+    await drain(helia.pins.add(cidV1))
+    await drain(helia.pins.rm(cidV0))
+
+    await expect(helia.pins.isPinned(cidV1)).to.eventually.be.false('did not unpin root')
+    await expect(helia.pins.isPinned(child)).to.eventually.be.false('did not unpin child')
+  })
+
+  it('can retry unpinning after an unpin stops partway through', async () => {
+    const children = await Promise.all([0, 1, 2, 3].map(async i => createAndPutBlock(raw.code, Uint8Array.from([i]), helia.blockstore)))
+    const root = await createAndPutBlock(dagCbor.code, dagCbor.encode({ name: 'root', children }), helia.blockstore)
+
+    await drain(helia.pins.add(root))
+
+    const unpin = helia.pins.rm(root)
+    await unpin.next()
+    await unpin.next()
+    await unpin.return()
+
+    // the pin is still listed so the unpin can be retried
+    await expect(all(helia.pins.ls())).to.eventually.have.lengthOf(1)
+
+    await drain(helia.pins.rm(root))
+
+    await expect(all(helia.pins.ls())).to.eventually.be.empty()
+    expect(await all(helia.datastore.query({ prefix: '/pinned-block/' }))).to.be.empty()
+  })
 })
