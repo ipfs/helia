@@ -56,4 +56,14 @@ describe('to-mtime', () => {
     expect(result?.secs).to.equal(input.secs)
     expect(result?.nsecs).to.equal(input.nsecs)
   })
+
+  it('should convert a date with milliseconds to nanoseconds', function () {
+    const input = new Date(1_700_000_000_123)
+    const result = toMtime(input)
+
+    expect(result).to.deep.equal({
+      secs: 1_700_000_000n,
+      nsecs: 123_000_000
+    })
+  })
 })
