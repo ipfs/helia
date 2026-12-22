@@ -40,7 +40,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # macos-latest is disabled for now: hosted macOS runners are often
+        # unavailable, GitHub cancels the queued job ("not acquired by Runner
+        # of type hosted") and the cancelled leg skips the release job
+        os: [windows-latest, ubuntu-latest]
         node: [lts/*]
       fail-fast: true
     steps:
