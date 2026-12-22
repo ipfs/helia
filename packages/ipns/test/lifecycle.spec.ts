@@ -107,6 +107,21 @@ describe('lifecycle', () => {
     expect(helia.dht.selectors).to.have.property('ipns').that.is.a('function')
   })
 
+  it('waits for the start event when created while helia is starting', () => {
+    const helia = createFakeHelia()
+    helia.components.status = 'starting'
+
+    name = new IPNS(helia.components)
+
+    expect(isRepublishing(name)).to.be.false()
+    expect(helia.dht.validators).to.not.have.property('ipns')
+
+    helia.start()
+
+    expect(isRepublishing(name)).to.be.true()
+    expect(helia.dht.validators).to.have.property('ipns').that.is.a('function')
+  })
+
   it('stops and restarts republishing with helia', async () => {
     const helia = createFakeHelia()
     helia.start()
@@ -114,7 +129,9 @@ describe('lifecycle', () => {
     name = new IPNS(helia.components)
     expect(isRepublishing(name)).to.be.true()
 
-    // Helia's start and stop are async, so never run back to back in one tick
+    // Helia's start and stop are async and never happen in the same tick.
+    // Doing so here would let repeatingTask queue two immediate runs and leak
+    // a timer
     await delay(0)
     helia.stop()
     expect(isRepublishing(name)).to.be.false()
@@ -144,12 +161,17 @@ describe('lifecycle', () => {
     const helia = createFakeHelia()
     helia.start()
 
-    const { status, ...components } = helia.components
-
-    name = new IPNS({
-      ...components,
+    // no `status`: still type checks as IPNSComponents
+    const components: IPNSComponents & { libp2p: unknown } = {
+      datastore: helia.components.datastore,
+      routing: helia.components.routing,
+      logger: helia.components.logger,
+      keychain: helia.components.keychain,
+      events: helia.components.events,
       libp2p: { services: { dht: helia.dht } }
-    } as unknown as IPNSComponents)
+    }
+
+    name = new IPNS(components)
 
     expect(helia.dht.validators).to.have.property('ipns').that.is.a('function')
     expect(helia.dht.selectors).to.have.property('ipns').that.is.a('function')

@@ -55,15 +55,16 @@ export class IPNS implements IPNSInterface, Startable {
 
     // configure the DHT and start republishing on Helia start
     components.events.addEventListener('start', () => {
-      this.configureDHT()
       this.start()
+      this.configureDHT()
     })
     // stop republishing on Helia stop
     components.events.addEventListener('stop', this.stop.bind(this))
 
-    // a Helia node creates libp2p lazily when it starts, so only configure the
-    // DHT now if it has already started. Components without a status are not a
-    // Helia node and can be configured immediately
+    // Helia nodes built with @helia/libp2p only create libp2p when they start,
+    // so reading it earlier throws. Configure the DHT now only if the node has
+    // started. Components without a status are assumed to have libp2p ready
+    // (or none at all) and are configured immediately
     if (components.status == null || components.status === 'started') {
       this.configureDHT()
     }
