@@ -1,5 +1,40 @@
 # Changelog
 
+## [7.2.2](https://github.com/ipfs/helia/compare/helia-v7.2.1...helia-v7.2.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* pins.rm unpins blocks that other pins still need ([#1193](https://github.com/ipfs/helia/issues/1193)) ([8e8b075](https://github.com/ipfs/helia/commit/8e8b0752625203992794e741abde5a7cec7b019f))
+* search for session providers using the session root ([#1186](https://github.com/ipfs/helia/issues/1186)) ([51a2ad9](https://github.com/ipfs/helia/commit/51a2ad9ff62323b39edc20386f3610c9de3afde1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/bitswap bumped from ^4.0.22 to ^4.0.23
+    * @helia/http bumped from ^4.1.1 to ^4.1.2
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/libp2p bumped from ^2.2.0 to ^2.2.1
+    * @helia/utils bumped from ^3.0.8 to ^3.0.9
+
+## [7.2.1](https://github.com/ipfs/helia/compare/helia-v7.2.0...helia-v7.2.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* graph walkers leak unhandled rejections on missing blocks ([#1183](https://github.com/ipfs/helia/issues/1183)) ([a9b883c](https://github.com/ipfs/helia/commit/a9b883c177280b9c18ed4c1bec93b4751980431a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/bitswap bumped from ^4.0.21 to ^4.0.22
+    * @helia/http bumped from ^4.1.0 to ^4.1.1
+    * @helia/utils bumped from ^3.0.7 to ^3.0.8
+
 ## [7.2.0](https://github.com/ipfs/helia/compare/helia-v7.1.16...helia-v7.2.0) (2026-12-01)
 
 
