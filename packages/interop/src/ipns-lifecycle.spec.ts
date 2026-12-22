@@ -1,6 +1,6 @@
 import { ipns } from '@helia/ipns'
 import { expect } from 'aegir/chai'
-import { createHeliaNode, createUnstartedHeliaNode } from './fixtures/create-helia.ts'
+import { createHeliaNode, createStoppedHeliaNode } from './fixtures/create-helia.ts'
 import type { Libp2pTestServices } from './fixtures/create-helia.ts'
 import type { IPNS } from '@helia/ipns'
 import type { HeliaWithLibp2p } from '@helia/libp2p'
@@ -17,7 +17,7 @@ describe('@helia/ipns - lifecycle', () => {
   })
 
   it('can be created before helia starts', async () => {
-    helia = createUnstartedHeliaNode()
+    helia = createStoppedHeliaNode()
 
     const name = ipns(helia)
     expect(isRepublishing(name)).to.be.false()
