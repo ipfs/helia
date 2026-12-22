@@ -141,6 +141,46 @@ describe('lifecycle', () => {
     expect(isRepublishing(name)).to.be.true()
   })
 
+  it('keeps its DHT selector and validator when helia restarts', async () => {
+    const helia = createFakeHelia()
+    helia.start()
+
+    name = new IPNS(helia.components)
+
+    const { ipns: validator } = helia.dht.validators
+    const { ipns: selector } = helia.dht.selectors
+
+    await delay(0)
+    helia.stop()
+    await delay(0)
+    helia.start()
+
+    expect(helia.dht.validators.ipns).to.equal(validator)
+    expect(helia.dht.selectors.ipns).to.equal(selector)
+  })
+
+  it('does not replace an IPNS selector or validator from the kad-dht config', async () => {
+    const helia = createFakeHelia()
+    const validator = async (): Promise<void> => {}
+    const selector = (): number => 0
+    helia.dht.validators.ipns = validator
+    helia.dht.selectors.ipns = selector
+    helia.start()
+
+    name = new IPNS(helia.components)
+
+    expect(helia.dht.validators.ipns).to.equal(validator)
+    expect(helia.dht.selectors.ipns).to.equal(selector)
+
+    await delay(0)
+    helia.stop()
+    await delay(0)
+    helia.start()
+
+    expect(helia.dht.validators.ipns).to.equal(validator)
+    expect(helia.dht.selectors.ipns).to.equal(selector)
+  })
+
   it('configures the DHT when started manually before helia starts', () => {
     const helia = createFakeHelia()
 

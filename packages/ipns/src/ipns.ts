@@ -96,20 +96,21 @@ export class IPNS implements IPNSInterface, Startable {
 
   /**
    * Add the IPNS selector and validator to any kad-dht services so DHT
-   * queries for IPNS records can select and validate them
+   * queries for IPNS records can select and validate them. Ones that are
+   * already set, by an earlier start or by the kad-dht config, are kept
    */
   private configureDHT (): void {
     for (const component of Object.values(this.components)) {
       if (isLibp2p(component)) {
         for (const service of Object.values(component.services)) {
           if (isKadDHT(service)) {
-            service.selectors.ipns = async (key: Uint8Array, values: Uint8Array[]): Promise<number> => {
+            service.selectors.ipns ??= async (key: Uint8Array, values: Uint8Array[]): Promise<number> => {
               const records = values.map(buf => IPNSEntry.decode(buf))
 
               return ipnsSelector(key, records)
             }
 
-            service.validators.ipns = async (key: Uint8Array, value: Uint8Array): Promise<void> => {
+            service.validators.ipns ??= async (key: Uint8Array, value: Uint8Array): Promise<void> => {
               await ipnsValidator(key, value, this.components.keychain)
             }
           }
