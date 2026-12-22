@@ -55,8 +55,8 @@ export class IPNS implements IPNSInterface, Startable {
 
     // configure the DHT and start republishing on Helia start
     components.events.addEventListener('start', () => {
-      this.start()
       this.configureDHT()
+      this.start()
     })
     // stop republishing on Helia stop
     components.events.addEventListener('stop', this.stop.bind(this))

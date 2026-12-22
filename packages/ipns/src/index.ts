@@ -514,16 +514,6 @@ export interface IPNSComponents {
   logger: ComponentLogger
   keychain: Keychain
   events: TypedEventEmitter<HeliaEvents> // Helia event bus
-
-  /**
-   * The status of the Helia node, passed automatically by `ipns(helia)`.
-   *
-   * If it is `'started'`, the kad-dht IPNS selector and validator are added and
-   * republishing starts immediately. For any other status the `libp2p`
-   * component is not read, and republishing does not start, until the `start`
-   * event fires. If it is omitted, the kad-dht IPNS selector and validator are
-   * added immediately and republishing waits for the `start` event.
-   */
   status?: Helia['status']
 }
 
