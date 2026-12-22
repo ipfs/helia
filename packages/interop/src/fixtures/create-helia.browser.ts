@@ -18,6 +18,13 @@ import type { Libp2pOptions } from 'libp2p'
 export async function createHeliaNode (): Promise<HeliaWithLibp2p<Libp2pTestServices>>
 export async function createHeliaNode <Services extends ServiceMap> (libp2pOptions: Libp2pOptions<Services>): Promise<HeliaWithLibp2p<Services & Libp2pTestServices>>
 export async function createHeliaNode <Services extends ServiceMap> (libp2pOptions?: Libp2pOptions<Services>): Promise<HeliaWithLibp2p<Services & Libp2pTestServices>> {
+  return createUnstartedHeliaNode(libp2pOptions).start()
+}
+
+/**
+ * Like `createHeliaNode` but the returned node has not been started
+ */
+export function createUnstartedHeliaNode <Services extends ServiceMap = ServiceMap> (libp2pOptions?: Libp2pOptions<Services>): HeliaWithLibp2p<Services & Libp2pTestServices> {
   const defaults = libp2pDefaults()
 
   const config: Libp2pOptions<any> = {
@@ -63,5 +70,5 @@ export async function createHeliaNode <Services extends ServiceMap> (libp2pOptio
       sha512,
       sha3512
     ]
-  }), config)).start()
+  }), config))
 }
