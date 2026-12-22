@@ -1,6 +1,6 @@
 {
   "name": "@helia/interop",
-  "version": "12.1.14",
+  "version": "12.1.15",
   "description": "Interop tests for Helia",
   "license": "Apache-2.0 OR MIT",
   "homepage": "https://github.com/ipfs/helia/tree/main/packages/interop#readme",
@@ -59,7 +59,7 @@
     "@helia/delegated-routing-client": "^1.0.8",
     "@helia/dnslink": "^2.0.3",
     "@helia/interface": "^7.1.3",
-    "@helia/ipns": "^10.2.4",
+    "@helia/ipns": "^10.2.5",
     "@helia/json": "^6.0.7",
     "@helia/libp2p": "^2.2.1",
     "@helia/mfs": "^8.0.10",
