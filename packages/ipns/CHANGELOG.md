@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.2.5](https://github.com/ipfs/helia/compare/ipns-v10.2.4...ipns-v10.2.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* start the ipns republisher when helia is already started ([#1194](https://github.com/ipfs/helia/issues/1194)) ([c7f1688](https://github.com/ipfs/helia/commit/c7f16885415d3f50b3dcfc07a8bff158e1de7aa8))
+
 ## [10.2.4](https://github.com/ipfs/helia/compare/ipns-v10.2.3...ipns-v10.2.4) (2026-12-20)
 
 
