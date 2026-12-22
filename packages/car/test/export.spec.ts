@@ -19,6 +19,8 @@ import { CIDPath, GraphSearch, UnixFSPath } from '../src/traversal-strategies/in
 import { carEquals, CarEqualsSkip } from './fixtures/car-equals.ts'
 import { getCodec } from './fixtures/get-codec.ts'
 import { loadCarFixture } from './fixtures/load-car-fixture.ts'
+import { trackUnhandledRejections, waitForUnhandledRejections } from './fixtures/unhandled-rejections.ts'
+import type { UnhandledRejections } from './fixtures/unhandled-rejections.ts'
 import type { Car } from '../src/index.ts'
 import type { Blockstore } from 'interface-blockstore'
 
@@ -637,6 +639,51 @@ describe('export', () => {
         multiBlockTxtCid,
         ...multiBlockTxtCids
       ])
+    })
+  })
+
+  describe('missing blocks', () => {
+    const walkers = {
+      'depth-first': depthFirstWalker,
+      'breadth-first': breadthFirstWalker
+    }
+
+    let unhandled: UnhandledRejections
+
+    beforeEach(() => {
+      unhandled = trackUnhandledRejections()
+    })
+
+    afterEach(() => {
+      unhandled.stop()
+    })
+
+    Object.entries(walkers).forEach(([name, walker]) => {
+      it(`should reject without an unhandled rejection when a block is missing using a ${name} walker`, async () => {
+        const { reader } = await loadCarFixture(`test/fixtures/${dagRootCid}.car`)
+
+        await c.import(reader)
+
+        // a block at depth 3: / -> /subdir -> /subdir/multiblock.txt -> block
+        await blockstore.delete(multiBlockTxtCids[2])
+
+        let err: unknown
+
+        try {
+          await drain(c.export(dagRootCid, {
+            exporter: new SubgraphExporter({
+              walker: walker()
+            })
+          }))
+        } catch (e) {
+          err = e
+        }
+
+        await waitForUnhandledRejections()
+
+        expect(err, 'export completed without an error').to.have.property('name', 'NotFoundError')
+        expect(unhandled.reasons.map(String)).to.deep.equal([], 'exporting the DAG caused unhandled promise rejections')
+      })
     })
   })
 })

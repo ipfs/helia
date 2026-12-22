@@ -1,5 +1,32 @@
 # Changelog
 
+## [6.0.12](https://github.com/ipfs/helia/compare/car-v6.0.11...car-v6.0.12) (2026-12-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/interface bumped from ^7.1.2 to ^7.1.3
+    * @helia/utils bumped from ^3.0.8 to ^3.0.9
+  * devDependencies
+    * @helia/mfs bumped from ^8.0.9 to ^8.0.10
+    * @helia/unixfs bumped from ^8.0.9 to ^8.0.10
+
+## [6.0.11](https://github.com/ipfs/helia/compare/car-v6.0.10...car-v6.0.11) (2026-12-10)
+
+
+### Bug Fixes
+
+* graph walkers leak unhandled rejections on missing blocks ([#1183](https://github.com/ipfs/helia/issues/1183)) ([a9b883c](https://github.com/ipfs/helia/commit/a9b883c177280b9c18ed4c1bec93b4751980431a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @helia/utils bumped from ^3.0.7 to ^3.0.8
+
 ## [6.0.10](https://github.com/ipfs/helia/compare/car-v6.0.9...car-v6.0.10) (2026-12-01)
 
 

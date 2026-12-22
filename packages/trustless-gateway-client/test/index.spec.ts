@@ -149,6 +149,28 @@ describe('trustless-gateway-block-broker', () => {
     await expect(sessionBlockstore?.retrieve?.(cid)).to.eventually.deep.equal(expectedBlock)
   })
 
+  it('finds session providers for the session root', async () => {
+    const root = CID.parse('bafybeifaymukvfkyw6xgh4th7tsctiifr4ea2btoznf46y6b2fnvikdczi')
+
+    // simulate a session whose root block is already local: only the root has
+    // providers and the first retrieval is a different CID
+    routing.findProviders.callsFake(async function * (key) {
+      if (key.equals(root)) {
+        yield goodGatewayPeer
+      }
+    })
+
+    const sessionBlockstore = gatewayBlockBroker.createSession?.({
+      root,
+      minProviders: 1,
+      allowInsecure: true,
+      allowLocal: true
+    })
+
+    await expect(sessionBlockstore?.retrieve?.(cid)).to.eventually.deep.equal(expectedBlock)
+    expect(routing.findProviders.getCall(0).args[0].equals(root)).to.be.true()
+  })
+
   it('does not trigger new network requests if the same cid request is in-flight', async function () {
     // from .aegir.js polka server
     const cid = CID.parse('bafkqabtimvwgy3yk')

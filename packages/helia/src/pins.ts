@@ -1,4 +1,5 @@
 import { AlreadyPinnedError, depthFirstWalker } from '@helia/utils'
+import * as dagPb from '@ipld/dag-pb'
 import { InvalidParametersError } from '@libp2p/interface'
 import * as cborg from 'cborg'
 import { Key } from 'interface-datastore'
@@ -51,6 +52,17 @@ function toDSKey (cid: CID): Key {
   }
 
   return new Key(`${DATASTORE_PIN_PREFIX}${cid.toString(DATASTORE_ENCODING)}`)
+}
+
+function isPinRoot (cid: CID): (pinnedBy: Uint8Array) => boolean {
+  const v1 = cid.toV1()
+  const forms = [v1.bytes]
+
+  if (v1.code === dagPb.code) {
+    forms.push(v1.multihash.bytes)
+  }
+
+  return (pinnedBy) => forms.some(bytes => uint8ArrayEquals(pinnedBy, bytes))
 }
 
 export class PinsImpl implements Pins {
@@ -147,18 +159,23 @@ export class PinsImpl implements Pins {
     const buf = await this.datastore.get(pinKey, options)
     const pin = cborg.decode(buf)
 
-    await this.datastore.delete(pinKey, options)
-
     const walker = (options.walker ?? depthFirstWalker())({
       blockstore: this.blockstore,
       getCodec: this.getCodec
     })
 
+    const isThisPin = isPinRoot(cid)
+
     for await (const node of walker.walk(cid, { ...options, depth: pin.depth })) {
       const childCid = node.block.cid
       await this.#updatePinnedBlock(childCid, (pinnedBlock): boolean => {
+        // do not update pinned block if this block is not pinned by this CID
+        if (!pinnedBlock.pinnedBy.some(isThisPin)) {
+          return false
+        }
+
         pinnedBlock.pinCount--
-        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => uint8ArrayEquals(c, cid.bytes))
+        pinnedBlock.pinnedBy = pinnedBlock.pinnedBy.filter(c => !isThisPin(c))
         return true
       }, {
         ...options,
@@ -167,6 +184,10 @@ export class PinsImpl implements Pins {
 
       yield childCid
     }
+
+    // only delete the pin once every block is released, so an unpin that stops
+    // partway through can be retried
+    await this.datastore.delete(pinKey, options)
   }
 
   async * ls (options: LsOptions = {}): AsyncGenerator<Pin, void, undefined> {
