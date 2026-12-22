@@ -53,31 +53,26 @@ export class IPNS implements IPNSInterface, Startable {
       localStore: this.localStore
     })
 
-    // start republishing on Helia start
-    components.events.addEventListener('start', this.start.bind(this))
+    // configure the DHT and start republishing on Helia start
+    components.events.addEventListener('start', () => {
+      this.configureDHT()
+      this.start()
+    })
     // stop republishing on Helia stop
     components.events.addEventListener('stop', this.stop.bind(this))
 
-    if (this.started) {
-      this.republisher.start()
+    // Helia nodes built with @helia/libp2p only create libp2p when they start,
+    // so reading it earlier throws. Configure the DHT now only if the node has
+    // started. Components without a status are assumed to have libp2p ready
+    // (or none at all) and are configured immediately
+    if (components.status == null || components.status === 'started') {
+      this.configureDHT()
     }
 
-    for (const component of Object.values(this.components)) {
-      if (isLibp2p(component)) {
-        for (const service of Object.values(component.services)) {
-          if (isKadDHT(service)) {
-            service.selectors.ipns = async (key: Uint8Array, values: Uint8Array[]): Promise<number> => {
-              const records = values.map(buf => IPNSEntry.decode(buf))
-
-              return ipnsSelector(key, records)
-            }
-
-            service.validators.ipns = async (key: Uint8Array, value: Uint8Array): Promise<void> => {
-              await ipnsValidator(key, value, this.components.keychain)
-            }
-          }
-        }
-      }
+    // the 'start' event has already fired if Helia started before this was
+    // created
+    if (components.status === 'started') {
+      this.start()
     }
   }
 
@@ -97,6 +92,31 @@ export class IPNS implements IPNSInterface, Startable {
 
     this.started = false
     this.republisher.stop()
+  }
+
+  /**
+   * Add the IPNS selector and validator to any kad-dht services so DHT
+   * queries for IPNS records can select and validate them. Ones that are
+   * already set, by an earlier start or by the kad-dht config, are kept
+   */
+  private configureDHT (): void {
+    for (const component of Object.values(this.components)) {
+      if (isLibp2p(component)) {
+        for (const service of Object.values(component.services)) {
+          if (isKadDHT(service)) {
+            service.selectors.ipns ??= async (key: Uint8Array, values: Uint8Array[]): Promise<number> => {
+              const records = values.map(buf => IPNSEntry.decode(buf))
+
+              return ipnsSelector(key, records)
+            }
+
+            service.validators.ipns ??= async (key: Uint8Array, value: Uint8Array): Promise<void> => {
+              await ipnsValidator(key, value, this.components.keychain)
+            }
+          }
+        }
+      }
+    }
   }
 
   async publish (keyName: string, value: PublicKey | CID | MultihashDigest | string, options: PublishOptions = {}): Promise<IPNSPublishResult> {
