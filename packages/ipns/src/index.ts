@@ -186,7 +186,7 @@ import { localStoreIPNSRouting } from './routing/local-store.ts'
 import type { IPNSResolverComponents } from './ipns/resolver.ts'
 import type { IPNSEntry } from './pb/ipns.ts'
 import type { IPNSRouting, IPNSRoutingProgressEvents } from './routing/index.ts'
-import type { Routing, HeliaEvents, Keychain, PublicKey } from '@helia/interface'
+import type { Routing, Helia, HeliaEvents, Keychain, PublicKey } from '@helia/interface'
 import type { ComponentLogger, TypedEventEmitter } from '@libp2p/interface'
 import type { AbortOptions } from 'abort-error'
 import type { Datastore } from 'interface-datastore'
@@ -514,6 +514,12 @@ export interface IPNSComponents {
   logger: ComponentLogger
   keychain: Keychain
   events: TypedEventEmitter<HeliaEvents> // Helia event bus
+
+  /**
+   * The status of the Helia node. When it is present and not `'started'`,
+   * libp2p services are not touched until the `start` event fires
+   */
+  status?: Helia['status']
 }
 
 export interface IPNSOptions {
