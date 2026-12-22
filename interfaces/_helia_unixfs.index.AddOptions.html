@@ -13,7 +13,7 @@
 <li><a href="" aria-current="page">AddOptions</a></li></ul>
 <h1>Interface AddOptions</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">AddOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#blockwriteconcurrency">blockWriteConcurrency</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#bufferimporter">bufferImporter</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.index.BufferImporter.html" class="tsd-signature-type external" target="_blank">BufferImporter</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#chunker">chunker</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.chunker.Chunker.html" class="tsd-signature-type external" target="_blank">Chunker</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#chunkvalidator">chunkValidator</a><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">ChunkValidator</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cidversion">cidVersion</a><span class="tsd-signature-symbol">?:</span> <a href="https://multiformats.github.io/js-multiformats/types/link_interface.Version.html" class="tsd-signature-type external" target="_blank">Version</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#dagbuilder">dagBuilder</a><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">DAGBuilder</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#dirbuilder">dirBuilder</a><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">DirBuilder</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#fieldorder">fieldOrder</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipld.github.io/js-dag-pb/types/FieldOrder.html" class="tsd-signature-type external" target="_blank">FieldOrder</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#filebuilder">fileBuilder</a><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">FileBuilder</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#fileimportconcurrency">fileImportConcurrency</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#layout">layout</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.layout.FileLayout.html" class="tsd-signature-type external" target="_blank">FileLayout</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#leaftype">leafType</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">&quot;file&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;raw&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#onprogress">onProgress</a><span class="tsd-signature-symbol">?:</span> <a href="https://achingbrain.github.io/progress-events/interfaces/ProgressEventListener.html" class="tsd-signature-type external" target="_blank">ProgressEventListener</a><span class="tsd-signature-symbol">&lt;</span><a href="../types/_helia_unixfs.index.AddEvents.html" class="tsd-signature-type tsd-kind-type-alias">AddEvents</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#profile">profile</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/types/ipfs-unixfs-importer.index.CIDProfile.html" class="tsd-signature-type external" target="_blank">CIDProfile</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#rawleaves">rawLeaves</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#reducesingleleaftoself">reduceSingleLeafToSelf</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#shardfanoutbits">shardFanoutBits</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#shardsplitstrategy">shardSplitStrategy</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/types/ipfs-unixfs-importer.index.ShardSplitStrategy.html" class="tsd-signature-type external" target="_blank">ShardSplitStrategy</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#shardsplitthresholdbytes">shardSplitThresholdBytes</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#signal">signal</a><span class="tsd-signature-symbol">?:</span> <a href="https://developer.mozilla.org/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#treebuilder">treeBuilder</a><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.index.TreeBuilder.html" class="tsd-signature-type external" target="_blank">TreeBuilder</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#wrapwithdirectory">wrapWithDirectory</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
-<section class="tsd-panel tsd-hierarchy" data-refl="6452">
+<section class="tsd-panel tsd-hierarchy" data-refl="6454">
 <h4>Hierarchy</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><a href="https://libp2p.github.io/js-libp2p/interfaces/_libp2p_interface.AbortOptions.html" class="tsd-signature-type external" target="_blank">AbortOptions</a></li>
@@ -22,7 +22,7 @@
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">AddOptions</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/ipfs/helia/blob/029e0bc3711febb392d5a8980668f63f6daa0718/packages/unixfs/src/index.ts#L110">packages/unixfs/src/index.ts:110</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/ipfs/helia/blob/cfc91696f614176c89b830c8bd1265b1c2f06a4b/packages/unixfs/src/index.ts#L110">packages/unixfs/src/index.ts:110</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -75,18 +75,20 @@ numbers of large files this should be high (e.g. 50).</p>
 <h3 class="tsd-anchor-link" id="bufferimporter"><code class="tsd-tag">Optional</code><span>buffer<wbr/>Importer</span><a href="#bufferimporter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">bufferImporter</span><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.index.BufferImporter.html" class="tsd-signature-type external" target="_blank">BufferImporter</a></div>
 <div class="tsd-comment tsd-typography"><p>This option can be used to override the importer internals.</p>
-<p>This function should read <code>Buffer</code>s from <code>source</code> and persist them using <code>blockstore.put</code>
-or similar
-<code>entry</code> is the <code>{ path, content }</code> entry, where <code>entry.content</code> is an async
-generator that yields Buffers
-It should yield functions that return a Promise that resolves to an object with
-the properties <code>{ cid, unixfs, size }</code> where <code>cid</code> is a [CID], <code>unixfs</code> is a [UnixFS] entry and <code>size</code> is a <code>Number</code> that represents the serialized size of the [IPLD] node that holds the buffer data.
-Values will be pulled from this generator in parallel - the amount of
-parallelisation is controlled by the <code>blockWriteConcurrency</code> option</p>
+<p>This function should read <code>Buffer</code>s from <code>source</code> and persist them using
+<code>blockstore.put</code> or similar.</p>
+<p><code>entry</code> is the <code>{ path, content }</code> entry, where <code>entry.content</code> is an async
+generator that yields Buffers.</p>
+<p>It should yield functions that return a Promise that resolves to an object
+with the properties <code>{ cid, unixfs, size }</code> where <code>cid</code> is a [CID],
+<code>unixfs</code> is a [UnixFS] entry and <code>size</code> is a <code>Number</code> that represents the
+serialized size of the [IPLD] node that holds the buffer data.</p>
+<p>Values will be pulled from this generator in parallel - the amount of
+parallelization is controlled by the <code>blockWriteConcurrency</code> option</p>
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.bufferImporter</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:292</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:299</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="chunker"><code class="tsd-tag">Optional</code><span>chunker</span><a href="#chunker" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">chunker</span><span class="tsd-signature-symbol">?:</span> <a href="https://ipfs.github.io/js-ipfs-unixfs/interfaces/ipfs-unixfs-importer.chunker.Chunker.html" class="tsd-signature-type external" target="_blank">Chunker</a></div>
@@ -107,7 +109,7 @@ It should yield <code>Buffer</code> objects constructed from the <code>source</c
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.chunkValidator</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:301</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:308</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="cidversion"><code class="tsd-tag">Optional</code><span>cid<wbr/>Version</span><a href="#cidversion" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cidVersion</span><span class="tsd-signature-symbol">?:</span> <a href="https://multiformats.github.io/js-multiformats/types/link_interface.Version.html" class="tsd-signature-type external" target="_blank">Version</a></div>
@@ -120,13 +122,13 @@ It should yield <code>Buffer</code> objects constructed from the <code>source</c
 <h3 class="tsd-anchor-link" id="dagbuilder"><code class="tsd-tag">Optional</code><span>dag<wbr/>Builder</span><a href="#dagbuilder" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">dagBuilder</span><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">DAGBuilder</a></div>
 <div class="tsd-comment tsd-typography"><p>This option can be used to override the importer internals.</p>
-<p>This function should read <code>{ path, content }</code> entries from <code>source</code> and turn them
-into DAGs
-It should yield a <code>function</code> that returns a <code>Promise</code> that resolves to
-<code>{ cid, path, unixfs, node }</code> where <code>cid</code> is a <code>CID</code>, <code>path</code> is a string, <code>unixfs</code>
-is a UnixFS entry and <code>node</code> is a <code>DAGNode</code>.
-Values will be pulled from this generator in parallel - the amount of parallelisation
-is controlled by the <code>fileImportConcurrency</code> option</p>
+<p>This function should read <code>{ path, content }</code> entries from <code>source</code> and
+turn them into DAGs.</p>
+<p>It should yield a <code>function</code> that returns a <code>Promise</code> that resolves to
+<code>{ cid, path, unixfs, node }</code> where <code>cid</code> is a <code>CID</code>, <code>path</code> is a string,
+<code>unixfs</code> is a UnixFS entry and <code>node</code> is a <code>DAGNode</code>.</p>
+<p>Values will be pulled from this generator in parallel - the amount of
+parallelization is controlled by the <code>fileImportConcurrency</code> option.</p>
 </div>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-default">
@@ -136,7 +138,7 @@ is controlled by the <code>fileImportConcurrency</code> option</p>
 </div></div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.dagBuilder</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:270</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:272</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="dirbuilder"><code class="tsd-tag">Optional</code><span>dir<wbr/>Builder</span><a href="#dirbuilder" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">dirBuilder</span><span class="tsd-signature-symbol">?:</span> <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="tsd-signature-type external" target="_blank">DirBuilder</a></div>
@@ -145,7 +147,7 @@ is controlled by the <code>fileImportConcurrency</code> option</p>
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.dirBuilder</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:307</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:314</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="fieldorder"><code class="tsd-tag">Optional</code><span>field<wbr/>Order</span><a href="#fieldorder" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">fieldOrder</span><span class="tsd-signature-symbol">?:</span> <a href="https://ipld.github.io/js-dag-pb/types/FieldOrder.html" class="tsd-signature-type external" target="_blank">FieldOrder</a></div>
@@ -172,7 +174,7 @@ be read before any of them can be processed.</p>
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.fileBuilder</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:313</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:320</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="fileimportconcurrency"><code class="tsd-tag">Optional</code><span>file<wbr/>Import<wbr/>Concurrency</span><a href="#fileimportconcurrency" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">fileImportConcurrency</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span></div>
@@ -306,7 +308,7 @@ It should yield an object with the properties <code>{ cid, path, unixfs, size }<
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="https://www.npmjs.com/package/ipfs-unixfs-importer" class="external" target="_blank">Omit.treeBuilder</a></p>
 <ul>
-<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:279</li></ul></aside></section>
+<li>Defined in node_modules/ipfs-unixfs-importer/dist/src/index.d.ts:281</li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited tsd-is-external">
 <h3 class="tsd-anchor-link" id="wrapwithdirectory"><code class="tsd-tag">Optional</code><span>wrap<wbr/>With<wbr/>Directory</span><a href="#wrapwithdirectory" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">wrapWithDirectory</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
