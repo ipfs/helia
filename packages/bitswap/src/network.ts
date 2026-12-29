@@ -1,5 +1,6 @@
 import { isCID } from '@helia/utils'
 import { InvalidParametersError, NotStartedError, TimeoutError, TypedEventEmitter, isPeerId, setMaxListeners } from '@libp2p/interface'
+import { PeerMap } from '@libp2p/peer-collections'
 import { peerIdFromCID } from '@libp2p/peer-id'
 import { PeerQueue } from '@libp2p/utils'
 import { isMultiaddr } from '@multiformats/multiaddr'
@@ -10,7 +11,7 @@ import { pushable } from 'it-pushable'
 import take from 'it-take'
 import { CID } from 'multiformats/cid'
 import { CustomProgressEvent } from 'progress-events'
-import { BITSWAP_120, DEFAULT_MAX_INBOUND_STREAMS, DEFAULT_MAX_INCOMING_MESSAGE_SIZE, DEFAULT_MAX_OUTBOUND_STREAMS, DEFAULT_MAX_OUTGOING_MESSAGE_SIZE, DEFAULT_MAX_PROVIDERS_PER_REQUEST, DEFAULT_MESSAGE_RECEIVE_TIMEOUT, DEFAULT_MESSAGE_SEND_CONCURRENCY, DEFAULT_MESSAGE_SEND_TIMEOUT, DEFAULT_RUN_ON_TRANSIENT_CONNECTIONS } from './constants.ts'
+import { BITSWAP_120, DEFAULT_MAX_INBOUND_STREAMS, DEFAULT_MAX_INCOMING_MESSAGE_SIZE, DEFAULT_MAX_OUTBOUND_STREAMS, DEFAULT_MAX_OUTGOING_MESSAGE_SIZE, DEFAULT_MAX_PROVIDERS_PER_REQUEST, DEFAULT_MESSAGE_RECEIVE_TIMEOUT, DEFAULT_MESSAGE_SEND_CONCURRENCY, DEFAULT_MESSAGE_SEND_TIMEOUT, DEFAULT_OUTBOUND_STREAM_IDLE_TIMEOUT, DEFAULT_RUN_ON_TRANSIENT_CONNECTIONS } from './constants.ts'
 import { BitswapMessage } from './pb/message.ts'
 import { mergeMessages } from './utils/merge-messages.ts'
 import { splitMessage } from './utils/split-message.ts'
@@ -72,6 +73,20 @@ export interface NetworkInit {
   messageReceiveTimeout?: number
   messageSendTimeout?: number
   messageSendConcurrency?: number
+
+  /**
+   * How long in ms an outbound stream to a peer is kept open after the last
+   * message was sent on it, so the next message to that peer does not have to
+   * open and negotiate a new stream, which costs a round trip.
+   *
+   * Keep this below the incoming message timeout of the remote, which resets a
+   * stream it has received nothing on for that long.
+   *
+   * Pass 0 to open a new stream for every message.
+   *
+   * @default 5000
+   */
+  outboundStreamIdleTimeout?: number
   protocols?: string[]
   runOnLimitedConnections?: boolean
   maxOutgoingMessageSize?: number
@@ -98,6 +113,23 @@ export interface NetworkEvents {
   'bitswap:message': CustomEvent<BitswapMessageEventDetail>
   'peer:connected': CustomEvent<PeerId>
   'peer:disconnected': CustomEvent<PeerId>
+}
+
+interface OutboundStream {
+  /**
+   * Resolves once the stream is open and its protocol has been negotiated
+   */
+  stream: Promise<Stream>
+
+  /**
+   * How many messages are being written to the stream
+   */
+  sending: number
+
+  /**
+   * Closes the stream once nothing has been sent on it for a while
+   */
+  idleTimer?: ReturnType<typeof setTimeout>
 }
 
 interface SendMessageJobOptions extends AbortOptions, ProgressOptions<BitswapNetworkWantProgressEvents>, PeerQueueJobOptions {
@@ -136,6 +168,8 @@ export class Network extends TypedEventEmitter<NetworkEvents> {
   private readonly runOnLimitedConnections: boolean
   private readonly maxOutgoingMessageSize: number
   private readonly maxIncomingMessageSize: number
+  private readonly outboundStreamIdleTimeout: number
+  private readonly outboundStreams: PeerMap<OutboundStream>
 
   constructor (components: NetworkComponents, init: NetworkInit = {}) {
     super()
@@ -156,6 +190,8 @@ export class Network extends TypedEventEmitter<NetworkEvents> {
     this.runOnLimitedConnections = init.runOnLimitedConnections ?? DEFAULT_RUN_ON_TRANSIENT_CONNECTIONS
     this.maxIncomingMessageSize = init.maxIncomingMessageSize ?? DEFAULT_MAX_OUTGOING_MESSAGE_SIZE
     this.maxOutgoingMessageSize = init.maxOutgoingMessageSize ?? init.maxIncomingMessageSize ?? DEFAULT_MAX_INCOMING_MESSAGE_SIZE
+    this.outboundStreamIdleTimeout = init.outboundStreamIdleTimeout ?? DEFAULT_OUTBOUND_STREAM_IDLE_TIMEOUT
+    this.outboundStreams = new PeerMap()
     this.metrics = {
       blocksSent: components.metrics?.registerCounter('helia_bitswap_sent_blocks_total'),
       dataSent: components.metrics?.registerCounter('helia_bitswap_sent_data_bytes_total')
@@ -192,6 +228,7 @@ export class Network extends TypedEventEmitter<NetworkEvents> {
         })
       },
       onDisconnect: (peerId: PeerId) => {
+        this.forgetOutboundStream(peerId)
         this.safeDispatchEvent('peer:disconnected', {
           detail: peerId
         })
@@ -226,6 +263,112 @@ export class Network extends TypedEventEmitter<NetworkEvents> {
 
       this.registrarIds = []
     }
+
+    for (const [peerId, entry] of this.outboundStreams.entries()) {
+      this.forgetOutboundStream(peerId)
+      entry.stream.then(async stream => {
+        await stream.close({
+          signal: AbortSignal.timeout(this.messageSendTimeout)
+        })
+      }).catch(() => {})
+    }
+  }
+
+  /**
+   * Returns the stream messages for the passed peer are written to, opening
+   * one if there is none or the last one can no longer be written to
+   */
+  private async getOutboundStream (peerId: PeerId, options: AbortOptions & ProgressOptions<NewStreamProgressEvents | OpenConnectionProgressEvents>): Promise<{ stream: Stream, entry?: OutboundStream, reused: boolean }> {
+    const existing = this.outboundStreams.get(peerId)
+
+    if (existing != null) {
+      clearTimeout(existing.idleTimer)
+      existing.sending++
+
+      try {
+        const stream = await existing.stream
+
+        if (stream.status === 'open' && stream.writeStatus === 'writable') {
+          return { stream, entry: existing, reused: true }
+        }
+      } catch {
+        // opening the stream failed, the caller that opened it reports why
+      }
+
+      existing.sending--
+      this.forgetOutboundStream(peerId, existing)
+    }
+
+    const opening = (async () => {
+      const stream = await this.libp2p.dialProtocol(peerId, BITSWAP_120, {
+        ...options,
+        runOnLimitedConnection: this.runOnLimitedConnections
+      })
+      await stream.closeRead(options)
+
+      return stream
+    })()
+
+    if (this.outboundStreamIdleTimeout <= 0) {
+      return { stream: await opening, reused: false }
+    }
+
+    const entry: OutboundStream = {
+      stream: opening,
+      sending: 1
+    }
+    this.outboundStreams.set(peerId, entry)
+
+    try {
+      const stream = await opening
+
+      // the remote reset the stream, or the connection went away
+      stream.addEventListener('close', () => {
+        this.forgetOutboundStream(peerId, entry)
+      })
+
+      return { stream, entry, reused: false }
+    } catch (err) {
+      this.forgetOutboundStream(peerId, entry)
+      throw err
+    }
+  }
+
+  /**
+   * Called when a message has been written to a stream that is kept open:
+   * closes the stream after nothing else is sent on it for a while
+   */
+  private releaseOutboundStream (peerId: PeerId, entry: OutboundStream, stream: Stream): void {
+    entry.sending--
+
+    if (entry.sending > 0 || this.outboundStreams.get(peerId) !== entry) {
+      return
+    }
+
+    clearTimeout(entry.idleTimer)
+    entry.idleTimer = setTimeout(() => {
+      if (entry.sending > 0) {
+        return
+      }
+
+      this.forgetOutboundStream(peerId, entry)
+      stream.close({
+        signal: AbortSignal.timeout(this.messageSendTimeout)
+      }).catch(err => {
+        stream.abort(err)
+      })
+    }, this.outboundStreamIdleTimeout)
+  }
+
+  private forgetOutboundStream (peerId: PeerId, entry?: OutboundStream): void {
+    const current = this.outboundStreams.get(peerId)
+
+    if (current == null || (entry != null && current !== entry)) {
+      return
+    }
+
+    clearTimeout(current.idleTimer)
+    this.outboundStreams.delete(peerId)
   }
 
   /**
@@ -386,27 +529,47 @@ export class Network extends TypedEventEmitter<NetworkEvents> {
 
       options.onProgress?.(new CustomProgressEvent<PeerId>('bitswap:send-wantlist', peerId))
 
-      const stream = await this.libp2p.dialProtocol(peerId, BITSWAP_120, {
-        ...options,
-        runOnLimitedConnection: this.runOnLimitedConnections
-      })
-      await stream.closeRead(options)
+      // a stream that was kept open may have been reset by the remote without
+      // us knowing yet, so a message that fails on one is sent again on a new
+      // stream
+      for (let attempt = 0; ; attempt++) {
+        const { stream, entry, reused } = await this.getOutboundStream(peerId, options)
 
-      try {
-        for (const buf of splitMessage(message, this.maxOutgoingMessageSize)) {
-          if (!stream.send(lp.encode.single(buf))) {
-            await stream.onDrain(options)
+        try {
+          for (const buf of splitMessage(message, this.maxOutgoingMessageSize)) {
+            if (!stream.send(lp.encode.single(buf))) {
+              await stream.onDrain(options)
+            }
           }
-        }
 
-        await stream.close(options)
-      } catch (err: any) {
-        this.log.error('error sending message to %p - %e', peerId, err)
-        options?.onProgress?.(new CustomProgressEvent<{ peer: PeerId, error: Error }>('bitswap:send-wantlist:error', {
-          peer: peerId,
-          error: err
-        }))
-        stream.abort(err)
+          if (entry == null) {
+            await stream.close(options)
+          } else {
+            this.releaseOutboundStream(peerId, entry, stream)
+          }
+
+          break
+        } catch (err: any) {
+          if (entry != null) {
+            entry.sending--
+            this.forgetOutboundStream(peerId, entry)
+          }
+
+          stream.abort(err)
+
+          if (reused && attempt === 0 && options.signal?.aborted !== true) {
+            this.log('sending message to %p on an open stream failed, opening a new one - %e', peerId, err)
+            continue
+          }
+
+          this.log.error('error sending message to %p - %e', peerId, err)
+          options?.onProgress?.(new CustomProgressEvent<{ peer: PeerId, error: Error }>('bitswap:send-wantlist:error', {
+            peer: peerId,
+            error: err
+          }))
+
+          break
+        }
       }
 
       this._updateSentStats(message.blocks)

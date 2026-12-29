@@ -318,6 +318,132 @@ describe('network', () => {
     expect(message).to.have.nested.property('wantlist.full').that.is.true()
   })
 
+  it('should send a second message to a peer on the stream that is already open', async () => {
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [outboundStream, inboundStream] = await streamPair()
+
+    components.libp2p.dialProtocol.withArgs(peerId, BITSWAP_120).resolves(outboundStream)
+
+    const pbstr = pbStream(inboundStream).pb(BitswapMessage)
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(true))
+    await expect(pbstr.read()).to.eventually.have.nested.property('wantlist.full').that.is.true()
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(false))
+    await expect(pbstr.read()).to.eventually.have.nested.property('wantlist.full').that.is.false()
+
+    expect(components.libp2p.dialProtocol).to.have.property('callCount', 1, 'opened a stream for the second message')
+  })
+
+  it('should open a new stream when the remote reset the open one', async () => {
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [firstOutbound, firstInbound] = await streamPair()
+    const [secondOutbound, secondInbound] = await streamPair()
+
+    components.libp2p.dialProtocol.withArgs(peerId, BITSWAP_120)
+      .onFirstCall().resolves(firstOutbound)
+      .onSecondCall().resolves(secondOutbound)
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(true))
+    await pbStream(firstInbound).pb(BitswapMessage).read()
+
+    // what a remote does with a stream it has not received a message on for
+    // too long
+    firstInbound.abort(new Error('Incoming Bitswap stream timed out'))
+    await pRetry(() => {
+      if (firstOutbound.status === 'open') {
+        throw new Error('The stream was still open')
+      }
+    }, { minTimeout: 10, factor: 1, retries: 50 })
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(false))
+    const message = await pbStream(secondInbound).pb(BitswapMessage).read()
+
+    expect(message).to.have.nested.property('wantlist.full').that.is.false()
+    expect(components.libp2p.dialProtocol).to.have.property('callCount', 2)
+  })
+
+  it('should close an open stream after nothing was sent on it for the idle timeout', async () => {
+    await network.stop()
+    network = new Network({
+      ...components,
+      logger: defaultLogger()
+    }, {
+      outboundStreamIdleTimeout: 50
+    })
+    await network.start()
+
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [firstOutbound, firstInbound] = await streamPair()
+    const [secondOutbound, secondInbound] = await streamPair()
+
+    components.libp2p.dialProtocol.withArgs(peerId, BITSWAP_120)
+      .onFirstCall().resolves(firstOutbound)
+      .onSecondCall().resolves(secondOutbound)
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(true))
+    await pbStream(firstInbound).pb(BitswapMessage).read()
+
+    await pRetry(() => {
+      if (firstOutbound.writeStatus === 'writable') {
+        throw new Error('The stream was still writable')
+      }
+    }, { minTimeout: 20, factor: 1, retries: 50 })
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(false))
+    const message = await pbStream(secondInbound).pb(BitswapMessage).read()
+
+    expect(message).to.have.nested.property('wantlist.full').that.is.false()
+    expect(components.libp2p.dialProtocol).to.have.property('callCount', 2)
+  })
+
+  it('should open a stream for every message when the idle timeout is 0', async () => {
+    await network.stop()
+    network = new Network({
+      ...components,
+      logger: defaultLogger()
+    }, {
+      outboundStreamIdleTimeout: 0
+    })
+    await network.start()
+
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [firstOutbound, firstInbound] = await streamPair()
+    const [secondOutbound, secondInbound] = await streamPair()
+
+    components.libp2p.dialProtocol.withArgs(peerId, BITSWAP_120)
+      .onFirstCall().resolves(firstOutbound)
+      .onSecondCall().resolves(secondOutbound)
+
+    void network.sendMessage(peerId, new QueuedBitswapMessage(true))
+    await pbStream(firstInbound).pb(BitswapMessage).read()
+
+    void network.sendMessage(peerId, new QueuedBitswapMessage(false))
+    const message = await pbStream(secondInbound).pb(BitswapMessage).read()
+
+    expect(message).to.have.nested.property('wantlist.full').that.is.false()
+    expect(components.libp2p.dialProtocol).to.have.property('callCount', 2)
+  })
+
+  it('should close open streams when stopping', async () => {
+    const peerId = peerIdFromPrivateKey(await generateKeyPair('Ed25519'))
+    const [outboundStream, inboundStream] = await streamPair()
+
+    components.libp2p.dialProtocol.withArgs(peerId, BITSWAP_120).resolves(outboundStream)
+
+    await network.sendMessage(peerId, new QueuedBitswapMessage(true))
+    await pbStream(inboundStream).pb(BitswapMessage).read()
+    expect(outboundStream).to.have.property('writeStatus', 'writable')
+
+    await network.stop()
+
+    await pRetry(() => {
+      if (outboundStream.writeStatus === 'writable') {
+        throw new Error('The stream was still writable')
+      }
+    }, { minTimeout: 10, factor: 1, retries: 50 })
+  })
+
   it('should merge messages sent to the same peer', async () => {
     await network.stop()
     network = new Network({
